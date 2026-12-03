@@ -383,7 +383,7 @@ impl FontImpl {
                         for x in 0..sub_width {
                             let v = raster.coverage[y * sub_width + x];
                             if 0.0 < v {
-                                image[(glyph_pos.0 + inset + x, glyph_pos.1 + y)] = v;
+                                image.set((glyph_pos.0 + inset + x, glyph_pos.1 + y), v);
                             }
                         }
                     }
