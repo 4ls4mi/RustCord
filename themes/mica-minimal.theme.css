@@ -1,0 +1,47 @@
+/**
+ * @name Mica Minimal
+ * @description A minimal Windows 11 "Mica" dark theme: Fluent greys with a sky-blue accent. Inspired by Discord Mica by coolkie.
+ * @author 4ls4mi
+ * @version 1.0.0
+ * @source https://github.com/4ls4mi/RustCord/blob/main/themes/mica-minimal.theme.css
+ *
+ * Colours only: it recreates Mica's palette, not the translucent window
+ * backdrop (that is a Windows effect RustCord's theme loader can't apply).
+ * Works in RustCord (Settings -> Themes) and as a colour theme in BetterDiscord / Vencord.
+ */
+
+:root,
+.theme-dark,
+.theme-darker,
+.theme-midnight {
+    /* surfaces: server list < channel list < chat < popups (Fluent layers) */
+    --background-tertiary: #1c1c1c;
+    --background-secondary: #202020;
+    --background-secondary-alt: #1a1a1a;
+    --background-primary: #272727;
+    --background-floating: #2c2c2c;
+    --channeltextarea-background: #2d2d2d;
+
+    /* interaction states */
+    --background-modifier-hover: #323232;
+    --background-modifier-selected: #383838;
+    --background-message-hover: #2a2a2a;
+    --background-mentioned: #1f2f3d;
+
+    /* text */
+    --text-normal: #f3f3f3;
+    --text-muted: #9d9d9d;
+    --header-primary: #ffffff;
+    --header-secondary: #c8c8c8;
+    --text-link: #60cdff;
+
+    /* channel names and icons */
+    --interactive-normal: #b0b0b0;
+    --interactive-hover: #ffffff;
+    --interactive-active: #ffffff;
+    --interactive-muted: #5c5c5c;
+
+    /* accent (Discord Mica's sky blue, deepened so white button text stays readable) and danger */
+    --brand-experiment: #0f7bd1;
+    --status-danger: #ff6b6b;
+}

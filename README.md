@@ -12,6 +12,7 @@
 **A lightweight, native Discord client for Windows, Linux and macOS, written in Rust.**<br>
 No Electron, no browser engine: one small program that looks and feels like Discord.
 
+<a href="#this-fork">🍴 This fork</a> •
 <a href="#downloads">📦 Downloads</a> •
 <a href="#highlights">⚡ Highlights</a> •
 <a href="#showcase">✨ Showcase</a> •
@@ -38,10 +39,29 @@ No Electron, no browser engine: one small program that looks and feels like Disc
 > RustCord is unofficial and not made or endorsed by Discord. Third-party clients are against
 > Discord's Terms of Service and could get your account flagged. Use it at your own risk.
 
+<a id="this-fork"></a>
+## 🍴 This fork: what's different from upstream
+
+This is a fork of [VRonGitHub/RustCord](https://github.com/VRonGitHub/RustCord) (same licence, all credit to its author)
+with a few extra features. **[Compare with upstream](https://github.com/VRonGitHub/RustCord/compare/main...4ls4mi:RustCord:main)**,
+or see [FORK.md](FORK.md) for the file-by-file list.
+
+| Feature | What it does |
+|---|---|
+| 🗂️ **Close to tray** | The close button, Alt+F4 and the taskbar's Close hide RustCord to the notification area instead of quitting; left-click the tray icon to bring it back. It keeps running (notifications and calls keep working). *Settings → Windows Settings.* |
+| 🟢 **In-call tray icon** | While you're in a voice call the tray icon gets a green dot and the tooltip reads "RustCord – in a call". |
+| 🚀 **Start with Windows** | *Open RustCord* starts it at login; *Start Minimized* goes straight to the tray. No admin rights. |
+| 🔤 **Arabic font** | Uses the SST Arabic font for Arabic script when it's installed (falls back to Arial). |
+| ↔️ **Arabic / Hebrew right-to-left** | Arabic and Hebrew lines are right-aligned with a right-to-left base direction (like CSS `unicode-bidi: plaintext`), so English words inside or at the end of an Arabic sentence land where they belong. |
+| 🎨 **Themes** | Two minimal dark themes in [`themes/`](themes): **Midnight Minimal** (near-black neutrals, indigo accent; inspired by [Midnight](https://betterdiscord.app/themes/midnight)) and **Mica Minimal** (Windows 11 Fluent greys, sky-blue accent; inspired by [Discord Mica](https://betterdiscord.app/themes/Discord%20Mica), colours only, no translucent backdrop). Load one in *Settings → Themes* with its raw URL, e.g. `https://raw.githubusercontent.com/4ls4mi/RustCord/main/themes/midnight-minimal.theme.css` (or `mica-minimal.theme.css`), or a local path. |
+| 🔄 **Updates from this fork** | The built-in updater follows this fork's [releases](https://github.com/4ls4mi/RustCord/releases), so an upstream release doesn't replace these features. |
+
+**Windows installer:** [Releases](https://github.com/4ls4mi/RustCord/releases) → `RustCordSetup-<version>.exe`.
+
 <a id="downloads"></a>
 ## 📦 Downloads
 
-Everything is on the [Releases](https://github.com/VRonGitHub/RustCord/releases) page.
+Everything is on the [Releases](https://github.com/4ls4mi/RustCord/releases) page of this fork (upstream's are [here](https://github.com/VRonGitHub/RustCord/releases)). The Windows installer is built from this fork; Linux and macOS builds are upstream's.
 
 **Windows:** run **`RustCordSetup-<version>.exe`**. Windows 10 (1903 or newer) or Windows 11; no
 administrator rights needed.
@@ -86,6 +106,7 @@ RustCord into Applications. One app for Apple Silicon and Intel Macs, macOS 11 o
 - 🎙️ **Voice, video and Go Live:** calls with noise suppression and echo cancellation, camera, screen sharing up to 60 fps, soundboard.
 - 🧩 **Rencord:** a built-in mod system with ports of popular Vencord plugins, plus Vencord/BetterDiscord themes.
 - 🔒 **Private:** no telemetry, no tracking calls, your token stays in your system's credential store.
+- 🍴 **This fork adds** close to tray, an in-call tray icon, start with Windows, Arabic font + right-to-left alignment and two minimal themes (see [above](#this-fork)).
 - 🖥️ **Windows, Linux and macOS:** a Windows installer, and experimental Linux and macOS builds.
 
 <a id="showcase"></a>

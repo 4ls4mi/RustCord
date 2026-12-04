@@ -38,7 +38,17 @@ All credit for RustCord goes to its author. The fork only adds the features belo
   Lines that start with English, or that contain mentions, emoji, links or code, keep the
   original left-to-right layout.
 
-### 5. Updates come from this fork
+### 5. Themes (`themes/`)
+- **Midnight Minimal**: near-black neutrals, soft text, one quiet indigo accent (inspired by
+  [Midnight](https://betterdiscord.app/themes/midnight)).
+- **Mica Minimal**: Windows 11 Fluent greys with a sky-blue accent (inspired by
+  [Discord Mica](https://betterdiscord.app/themes/Discord%20Mica)). Colours only: the translucent Mica
+  backdrop is a Windows effect RustCord's theme loader can't apply.
+- Load in **Settings -> Themes** with the raw URL
+  (`https://raw.githubusercontent.com/4ls4mi/RustCord/main/themes/<name>.theme.css`) or a local path.
+  A unit test checks that each theme fills every colour slot RustCord reads.
+
+### 6. Updates come from this fork
 - The built-in updater checks this fork's releases, not upstream's, so an upstream release
   doesn't replace these features.
 
@@ -54,6 +64,7 @@ All credit for RustCord goes to its author. The fork only adds the features belo
 | `apps/rustcord/src/style.rs` | SST Arabic font fallback |
 | `crates/vendor/epaint/src/text/text_layout.rs` | right-to-left base direction for right-aligned text |
 | `apps/rustcord/src/updater.rs` | update source → this fork |
+| `themes/*.theme.css`, `crates/rencord/src/theme.rs` | two bundled themes and a test that they translate fully |
 
 ## Install
 Download `RustCordSetup-<version>.exe` from the

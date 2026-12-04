@@ -1,0 +1,46 @@
+/**
+ * @name Midnight Minimal
+ * @description A minimal, modern dark theme: near-black neutrals, soft text, one quiet indigo accent. Inspired by Midnight by refact0r.
+ * @author 4ls4mi
+ * @version 1.0.0
+ * @source https://github.com/4ls4mi/RustCord/blob/main/themes/midnight-minimal.theme.css
+ *
+ * Works in RustCord (Settings -> Themes: paste the raw URL or a local path)
+ * and as a colour theme in BetterDiscord / Vencord. It only sets colours.
+ */
+
+:root,
+.theme-dark,
+.theme-darker,
+.theme-midnight {
+    /* surfaces: server list < channel list < chat < popups */
+    --background-tertiary: #0a0a0c;
+    --background-secondary: #0f0f12;
+    --background-secondary-alt: #0c0c0f;
+    --background-primary: #131316;
+    --background-floating: #1a1a1f;
+    --channeltextarea-background: #18181d;
+
+    /* interaction states */
+    --background-modifier-hover: #1a1a1f;
+    --background-modifier-selected: #222228;
+    --background-message-hover: #16161a;
+    --background-mentioned: #1c1b2b;
+
+    /* text */
+    --text-normal: #d8d8de;
+    --text-muted: #77777f;
+    --header-primary: #f4f4f6;
+    --header-secondary: #9a9aa3;
+    --text-link: #93a4ff;
+
+    /* channel names and icons */
+    --interactive-normal: #85858f;
+    --interactive-hover: #d0d0d8;
+    --interactive-active: #ffffff;
+    --interactive-muted: #45454d;
+
+    /* accent and danger */
+    --brand-experiment: #6874ee;
+    --status-danger: #ef5f5c;
+}

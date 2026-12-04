@@ -554,3 +554,26 @@ mod tests {
         assert_eq!(t.palette.get("bg_secondary"), None, "light-only rules are ignored");
     }
 }
+
+#[cfg(test)]
+mod bundled_theme_tests {
+    use super::*;
+
+    /// The themes shipped in `themes/`: every colour slot must translate.
+    fn fills_every_slot(css: &str) {
+        let t = translate(css);
+        assert!(t.warnings.is_empty(), "{:?}", t.warnings);
+        let missing: Vec<_> = SLOTS.iter().filter(|(slot, ..)| t.palette.get(slot).is_none()).map(|(s, ..)| *s).collect();
+        assert!(missing.is_empty(), "slots not set: {missing:?}");
+    }
+
+    #[test]
+    fn midnight_minimal_fills_every_slot() {
+        fills_every_slot(include_str!("../../../themes/midnight-minimal.theme.css"));
+    }
+
+    #[test]
+    fn mica_minimal_fills_every_slot() {
+        fills_every_slot(include_str!("../../../themes/mica-minimal.theme.css"));
+    }
+}
