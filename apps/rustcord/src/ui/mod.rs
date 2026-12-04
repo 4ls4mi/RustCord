@@ -87,6 +87,11 @@ impl RustCord {
     /// the right; drag to move, double-click to maximise.
     pub fn title_bar(&mut self, ctx: &egui::Context) {
         let t = self.theme.clone();
+        // The minimal layout's backdrop, the darkest surface: first, so it lies
+        // behind the title bar and the panels, which are drawn after it.
+        if t.minimal && t.gradient.is_none() && self.screen == Screen::Main {
+            ctx.layer_painter(egui::LayerId::background()).rect_filled(ctx.screen_rect(), 0.0, t.bg_tertiary);
+        }
         let location: Option<(Option<String>, String)> = match self.screen {
             Screen::Login => Some((None, "RustCord".into())),
             Screen::Main => match self.current_guild {
@@ -311,10 +316,10 @@ impl RustCord {
         let minimal = t.minimal && !themed;
         let panel_frame = |c: Color32, margin: egui::Margin| if minimal { Frame::none().fill(c).rounding(PANEL_RADIUS).outer_margin(margin) } else { Frame::none().fill(fill(c)) };
         let side_margin = egui::Margin { left: 0.0, right: PANEL_GAP / 2.0, top: 0.0, bottom: PANEL_GAP };
-        let main_margin = egui::Margin { left: PANEL_GAP / 2.0, right: PANEL_GAP, top: 0.0, bottom: PANEL_GAP };
-        if minimal {
-            ctx.layer_painter(egui::LayerId::background()).rect_filled(ctx.screen_rect(), 0.0, t.bg_tertiary);
-        }
+        // (A search / new-thread panel on the right takes the chat's right gap.)
+        let right_open = self.search.is_some() || self.compose.new_thread.as_ref().is_some_and(|d| Some(d.channel) == self.current_channel);
+        let main_margin = egui::Margin { left: PANEL_GAP / 2.0, right: if right_open { PANEL_GAP / 2.0 } else { PANEL_GAP }, top: 0.0, bottom: PANEL_GAP };
+        let right_margin = egui::Margin { left: PANEL_GAP / 2.0, right: PANEL_GAP, top: 0.0, bottom: PANEL_GAP };
         SidePanel::left("guild_bar")
             .exact_width(GUILD_BAR)
             .resizable(false)
@@ -375,13 +380,13 @@ impl RustCord {
             SidePanel::right("search_panel")
                 .exact_width(420.0)
                 .resizable(false)
-                .frame(Frame::none().fill(t.bg_primary))
+                .frame(if minimal { panel_frame(t.bg_primary, right_margin) } else { Frame::none().fill(t.bg_primary) })
                 .show(ctx, |ui| self.search_panel(ui));
         } else if self.compose.new_thread.as_ref().is_some_and(|d| Some(d.channel) == self.current_channel) {
             SidePanel::right("new_thread")
                 .exact_width(420.0)
                 .resizable(false)
-                .frame(Frame::none().fill(t.bg_primary))
+                .frame(if minimal { panel_frame(t.bg_primary, right_margin) } else { Frame::none().fill(t.bg_primary) })
                 .show(ctx, |ui| self.new_thread_panel(ui));
         }
         self.perf.add("right panel", start);
