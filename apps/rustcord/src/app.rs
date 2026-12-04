@@ -2926,8 +2926,37 @@ impl RustCord {
 
     // ---- themes -------------------------------------------------------------
 
+    /// Themes built into RustCord: (id, name, CSS). Picked in Settings → Themes
+    /// and stored as `builtin:<id>`.
+    pub const BUILTIN_THEMES: &'static [(&'static str, &'static str, &'static str)] = &[
+        ("midnight-minimal", "Midnight Minimal", include_str!("../../../themes/midnight-minimal.theme.css")),
+        ("mica-minimal", "Mica Minimal", include_str!("../../../themes/mica-minimal.theme.css")),
+    ];
+
+    fn builtin_theme(src: &str) -> Option<(&'static str, &'static str)> {
+        let id = src.strip_prefix("builtin:")?;
+        Self::BUILTIN_THEMES.iter().find(|(i, ..)| *i == id).map(|(_, name, css)| (*name, *css))
+    }
+
+    /// Apply a built-in theme with the minimal layout.
+    pub fn apply_builtin_theme(&mut self, id: &str) {
+        let src = format!("builtin:{id}");
+        let Some((name, css)) = Self::builtin_theme(&src) else { return };
+        self.theme_css = css.to_string();
+        self.theme_status = format!("Applied {name}.");
+        self.rencord.theme.source = Some(src);
+        self.rencord.save();
+        self.prefs.minimal_layout = true;
+        self.save_prefs();
+        self.apply_theme();
+    }
+
     fn restore_theme(&mut self) {
         match self.rencord.theme.source.clone() {
+            Some(src) if Self::builtin_theme(&src).is_some() => {
+                self.theme_css = Self::builtin_theme(&src).map(|(_, css)| css.to_string()).unwrap_or_default();
+                self.apply_theme();
+            }
             Some(src) if src.starts_with("https://") => {
                 self.theme_status = format!("Loading {src}…");
                 self.backend.send(Command::FetchTheme(src));
@@ -2978,6 +3007,8 @@ impl RustCord {
         self.theme_css.clear();
         self.theme_input.clear();
         self.theme_status = "Using the default theme.".into();
+        self.prefs.minimal_layout = false;
+        self.save_prefs();
         self.apply_theme();
     }
 
@@ -3014,6 +3045,7 @@ impl RustCord {
             self.theme = Theme::from_palette(&base, &report.palette);
             self.theme_report = Some(report);
         }
+        self.theme.minimal = self.prefs.minimal_layout;
         if self.prefs.saturation < 0.995 {
             self.theme = self.theme.clone().saturated(self.prefs.saturation);
         }

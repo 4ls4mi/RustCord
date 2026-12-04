@@ -17,7 +17,6 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 /// The dialog's width, border included.
 const W: f32 = 444.0;
-const BRAND: Color32 = Color32::from_rgb(0x58, 0x65, 0xf2);
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Step {
@@ -211,7 +210,7 @@ fn button(ui: &mut Ui, r: Rect, id: &str, label: &str, brand: bool, enabled: boo
     let resp = ui.interact(r, egui::Id::new(("add_server_btn", id)), if enabled { Sense::click() } else { Sense::hover() });
     let resp = if enabled { resp.on_hover_cursor(egui::CursorIcon::PointingHand) } else { resp };
     let (fill, stroke, text) = if brand {
-        let fill = if !enabled { BRAND.gamma_multiply(0.5) } else if resp.hovered() { Color32::from_rgb(0x47, 0x52, 0xc4) } else { BRAND };
+        let fill = if !enabled { crate::style::brand().gamma_multiply(0.5) } else if resp.hovered() { crate::style::brand_hover() } else { crate::style::brand() };
         (fill, crate::style::rgba(255, 255, 255, 20), Color32::WHITE)
     } else {
         (if resp.hovered() { mod_subtle(0.2) } else { mod_subtle(0.12) }, mod_subtle(0.16), Color32::from_rgb(220, 220, 223))

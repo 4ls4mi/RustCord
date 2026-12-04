@@ -55,9 +55,6 @@ const BADGE_PACKS_IMAGE: &str = "https://cdn.discordapp.com/assets/content/8dd1f
 
 /// Discord's --guild-boosting-pink-refresh.
 const PINK: Color32 = Color32::from_rgb(255, 76, 210);
-const BRAND: Color32 = Color32::from_rgb(88, 101, 242);
-const BRAND_HOVER: Color32 = Color32::from_rgb(68, 82, 187);
-const BRAND_ACTIVE: Color32 = Color32::from_rgb(58, 72, 163);
 /// --status-positive / --text-feedback-positive.
 const POSITIVE: Color32 = Color32::from_rgb(61, 158, 96);
 const POSITIVE_TEXT: Color32 = Color32::from_rgb(94, 180, 121);
@@ -651,13 +648,13 @@ fn button_bg(ui: &Ui, t: &Theme, rect: Rect, id: egui::Id, look: Look, alpha: f3
     let (fill, border) = match look {
         Look::Primary => {
             let c = if !live {
-                BRAND
+                crate::style::brand()
             } else if resp.is_pointer_button_down_on() {
-                BRAND_ACTIVE
+                crate::style::brand_active()
             } else if resp.hovered() {
-                BRAND_HOVER
+                crate::style::brand_hover()
             } else {
-                BRAND
+                crate::style::brand()
             };
             (c, rgba(255, 255, 255, 20))
         }
@@ -1497,7 +1494,7 @@ impl RustCord {
                         if c.beta {
                             let g = p.layout_no_wrap("BETA".into(), strong(12.0), Color32::WHITE);
                             let chip = Rect::from_min_size(pos2(r.right() - 13.0 - g.size().x - 12.0, r.top() + 13.0), vec2(g.size().x + 12.0, 16.0));
-                            p.rect_filled(chip, 8.0, BRAND);
+                            p.rect_filled(chip, 8.0, crate::style::brand());
                             p.galley(pos2(chip.left() + 6.0, chip.center().y - g.size().y / 2.0), g, Color32::WHITE);
                         }
                         let fg = if c.active { t.text_normal } else { t.text_muted };

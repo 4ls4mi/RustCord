@@ -490,7 +490,7 @@ impl RustCord {
                 "Pin It. Pin It Good.",
                 format!("Hey, just double-checking that you want to pin this message to {place} for posterity and greatness?"),
                 "Oh yeah. Pin it",
-                Color32::from_rgb(0x58, 0x65, 0xf2),
+                crate::style::brand(),
             )
         } else {
             ("Unpin Message", "You sure you want to remove this pinned message?".to_string(), "Remove it please!", Color32::from_rgb(210, 45, 57))

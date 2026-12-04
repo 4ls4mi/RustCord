@@ -123,7 +123,7 @@ fn rarity(r: u8) -> Rarity {
     let c = |r, g, b| Color32::from_rgb(r, g, b);
     match r {
         0 | 1 => Rarity { label: "COMMON", fill: crate::style::rgba(151, 151, 159, 61), text: c(201, 202, 206), ring: (c(129, 130, 138), c(129, 130, 138)) },
-        2 => Rarity { label: "RARE", fill: crate::style::rgba(88, 101, 242, 61), text: c(160, 169, 250), ring: (c(88, 101, 242), c(45, 53, 173)) },
+        2 => Rarity { label: "RARE", fill: crate::style::brand_a(61), text: c(160, 169, 250), ring: (c(88, 101, 242), c(45, 53, 173)) },
         3 | 4 => Rarity { label: "EPIC", fill: crate::style::rgba(160, 86, 242, 61), text: c(202, 158, 249), ring: (c(255, 76, 210), c(160, 86, 242)) },
         _ => Rarity { label: "MYTHIC", fill: crate::style::rgba(254, 110, 13, 61), text: c(254, 146, 66), ring: (c(255, 224, 71), c(254, 110, 13)) },
     }
@@ -532,7 +532,7 @@ impl RustCord {
                         egui::Image::new(i).paint_at(ui, Rect::from_center_size(r.center(), vec2(24.0, 24.0)));
                     }
                     if !is_sel && INDICATOR_BADGES.contains(&b.id) && !seen.contains(&b.id) {
-                        ui.painter().circle_filled(pos2(r.right() - 8.0, r.top() + 8.0), 3.0, Color32::from_rgb(88, 101, 242));
+                        ui.painter().circle_filled(pos2(r.right() - 8.0, r.top() + 8.0), 3.0, crate::style::brand());
                     }
                     if resp.clicked() {
                         pick = Some(b.id);
@@ -635,7 +635,7 @@ impl RustCord {
                                 let bar = Rect::from_min_max(pos2(l, pr.top() + 26.0), pos2(rgt, pr.top() + 32.0));
                                 ui.painter().rect_filled(bar, 3.0, overlay(0.2));
                                 let frac = ((cur - floor) / (threshold - floor).max(1.0)).clamp(0.0, 1.0) as f32;
-                                ui.painter().rect_filled(Rect::from_min_size(bar.min, vec2(bar.width() * frac, bar.height())), 3.0, Color32::from_rgb(88, 101, 242));
+                                ui.painter().rect_filled(Rect::from_min_size(bar.min, vec2(bar.width() * frac, bar.height())), 3.0, crate::style::brand());
                                 ui.add_space(16.0);
                                 let (sep, _) = ui.allocate_exact_size(vec2(w, 1.0), Sense::hover());
                                 ui.painter().hline(sep.x_range(), sep.center().y, Stroke::new(1.0_f32, t.border_subtle));

@@ -53,7 +53,7 @@ or see [FORK.md](FORK.md) for the file-by-file list.
 | 🚀 **Start with Windows** | *Open RustCord* starts it at login; *Start Minimized* goes straight to the tray. No admin rights. |
 | 🔤 **Arabic font** | Uses the SST Arabic font for Arabic script when it's installed (falls back to Arial). |
 | ↔️ **Arabic / Hebrew right-to-left** | Arabic and Hebrew lines are right-aligned with a right-to-left base direction (like CSS `unicode-bidi: plaintext`), so English words inside or at the end of an Arabic sentence land where they belong. |
-| 🎨 **Themes** | Two minimal dark themes in [`themes/`](themes): **Midnight Minimal** (near-black neutrals, indigo accent; inspired by [Midnight](https://betterdiscord.app/themes/midnight)) and **Mica Minimal** (Windows 11 Fluent greys, sky-blue accent; inspired by [Discord Mica](https://betterdiscord.app/themes/Discord%20Mica), colours only, no translucent backdrop). Load one in *Settings → Themes* with its raw URL, e.g. `https://raw.githubusercontent.com/4ls4mi/RustCord/main/themes/midnight-minimal.theme.css` (or `mica-minimal.theme.css`), or a local path. |
+| 🎨 **Complete themes** | *Settings → Themes → Built-in themes* applies a whole theme in one click: every colour, the accent on every button and link, and a **minimal layout** (rounded panels floating a gap apart on the darkest surface). **Midnight Minimal** (near-black, indigo; inspired by [Midnight](https://betterdiscord.app/themes/midnight)) and **Mica Minimal** (Windows 11 greys, sky blue; inspired by [Discord Mica](https://betterdiscord.app/themes/Discord%20Mica), no translucent backdrop). The colours are also in [`themes/`](themes) as `.theme.css` for BetterDiscord / Vencord or loading by URL. Your default look is untouched until you pick one. |
 | 🔄 **Updates from this fork** | The built-in updater follows this fork's [releases](https://github.com/4ls4mi/RustCord/releases), so an upstream release doesn't replace these features. |
 
 **Windows installer:** [Releases](https://github.com/4ls4mi/RustCord/releases) → `RustCordSetup-<version>.exe`.
@@ -106,7 +106,7 @@ RustCord into Applications. One app for Apple Silicon and Intel Macs, macOS 11 o
 - 🎙️ **Voice, video and Go Live:** calls with noise suppression and echo cancellation, camera, screen sharing up to 60 fps, soundboard.
 - 🧩 **Rencord:** a built-in mod system with ports of popular Vencord plugins, plus Vencord/BetterDiscord themes.
 - 🔒 **Private:** no telemetry, no tracking calls, your token stays in your system's credential store.
-- 🍴 **This fork adds** close to tray, an in-call tray icon, start with Windows, Arabic font + right-to-left alignment and two minimal themes (see [above](#this-fork)).
+- 🍴 **This fork adds** close to tray, an in-call tray icon, start with Windows, Arabic font + right-to-left alignment and complete minimal themes (see [above](#this-fork)).
 - 🖥️ **Windows, Linux and macOS:** a Windows installer, and experimental Linux and macOS builds.
 
 <a id="showcase"></a>

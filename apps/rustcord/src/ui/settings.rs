@@ -21,7 +21,6 @@ use discord::settings_proto::Leaf;
 use rencord::{SettingDef, SettingKind, SettingValue};
 use serde_json::{json, Value};
 
-const BRAND: Color32 = Color32::from_rgb(0x58, 0x65, 0xf2);
 
 /// Discord's interface languages.
 const LOCALES: &[(&str, &str)] = &[
@@ -170,7 +169,7 @@ fn color_swatch(ui: &mut Ui, t: &Theme, g: Option<&crate::style::Gradient>, plai
             ui.painter().circle_filled(c, r, plain);
         }
     }
-    let ring = if selected { Stroke::new(2.5_f32, BRAND) } else if resp.hovered() { Stroke::new(1.5_f32, t.interactive_hover) } else { Stroke::new(1.0_f32, t.border_subtle) };
+    let ring = if selected { Stroke::new(2.5_f32, crate::style::brand()) } else if resp.hovered() { Stroke::new(1.5_f32, t.interactive_hover) } else { Stroke::new(1.0_f32, t.border_subtle) };
     ui.painter().circle_stroke(c, r + if selected { 2.5 } else { 0.5 }, ring);
     if selected {
         ui.painter().text(c, Align2::CENTER_CENTER, icon::CHECK, icon_font(16.0), Color32::WHITE);
@@ -239,9 +238,9 @@ pub(super) fn switch(ui: &mut Ui, t: &Theme, on: &mut bool) -> egui::Response {
     let how = ui.ctx().animate_bool(resp.id, *on);
     let off = overlay(0.24);
     let bg = Color32::from_rgb(
-        egui::lerp(off.r() as f32..=BRAND.r() as f32, how) as u8,
-        egui::lerp(off.g() as f32..=BRAND.g() as f32, how) as u8,
-        egui::lerp(off.b() as f32..=BRAND.b() as f32, how) as u8,
+        egui::lerp(off.r() as f32..=crate::style::brand().r() as f32, how) as u8,
+        egui::lerp(off.g() as f32..=crate::style::brand().g() as f32, how) as u8,
+        egui::lerp(off.b() as f32..=crate::style::brand().b() as f32, how) as u8,
     );
     ui.painter().rect_filled(rect, 12.0, if how > 0.0 { bg } else { off });
     if !*on {
@@ -249,7 +248,7 @@ pub(super) fn switch(ui: &mut Ui, t: &Theme, on: &mut bool) -> egui::Response {
     }
     let x = egui::lerp((rect.left() + 12.0)..=(rect.right() - 12.0), how);
     ui.painter().circle_filled(pos2(x, rect.center().y), 8.0, Color32::WHITE);
-    super::switch_mark(ui, pos2(x, rect.center().y), *on, if *on { BRAND } else { Color32::from_gray(110) });
+    super::switch_mark(ui, pos2(x, rect.center().y), *on, if *on { crate::style::brand() } else { Color32::from_gray(110) });
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
@@ -355,7 +354,7 @@ fn radio_row(ui: &mut Ui, t: &Theme, title: &str, desc: &str, selected: bool) ->
     let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), h), Sense::click());
     let c = pos2(rect.left() + 10.0, rect.top() + 13.0);
     if selected {
-        ui.painter().circle_filled(c, 10.0, BRAND);
+        ui.painter().circle_filled(c, 10.0, crate::style::brand());
         ui.painter().circle_filled(c, 4.0, Color32::WHITE);
     } else {
         ui.painter().circle_stroke(c, 9.0, Stroke::new(1.5_f32, if resp.hovered() { t.header_primary } else { t.interactive_normal }));
@@ -420,7 +419,7 @@ fn marks_slider(ui: &mut Ui, t: &Theme, title: &str, desc: &str, marks: &[&str],
         ui.painter().text(pos2(x, track.top() - 16.0), Align2::CENTER_CENTER, *m, FontId::proportional(11.0), if i == at { t.header_primary } else { t.text_muted });
     }
     let x = track.left() + track.width() * at as f32 / n as f32;
-    ui.painter().rect_filled(Rect::from_min_max(track.min, pos2(x, track.bottom())), 4.0, BRAND);
+    ui.painter().rect_filled(Rect::from_min_max(track.min, pos2(x, track.bottom())), 4.0, crate::style::brand());
     ui.painter().rect_filled(Rect::from_center_size(pos2(x, rect.center().y), vec2(10.0, 24.0)), 3.0, Color32::WHITE);
     if resp.hovered() || resp.dragged() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
@@ -465,7 +464,7 @@ pub(super) fn secondary_button(ui: &mut Ui, t: &Theme, label: &str) -> egui::Res
 }
 
 fn primary_button(ui: &mut Ui, label: &str) -> egui::Response {
-    ui.add(Button::new(RichText::new(label).font(crate::style::medium(14.0)).color(Color32::WHITE)).fill(BRAND).rounding(8.0).min_size(vec2(0.0, 36.0)))
+    ui.add(Button::new(RichText::new(label).font(crate::style::medium(14.0)).color(Color32::WHITE)).fill(crate::style::brand()).rounding(8.0).min_size(vec2(0.0, 36.0)))
 }
 
 /// One page of the sidebar: its sections are listed under it while it's open.
@@ -651,7 +650,7 @@ impl RustCord {
     }
 
     /// Save the RustCord-only preferences and apply them.
-    pub(super) fn save_prefs(&self) {
+    pub(crate) fn save_prefs(&self) {
         crate::features::save_prefs(self.config_dir.as_deref(), &self.prefs);
         crate::features::apply_prefs(&self.ctx, &self.prefs);
     }
@@ -2251,9 +2250,9 @@ impl RustCord {
                 let (rect, resp) = ui.allocate_exact_size(vec2(48.0, 48.0), Sense::click());
                 let sel = current == key;
                 ui.painter().rect_filled(rect, 8.0, preview.bg_primary);
-                ui.painter().rect_stroke(rect, 8.0, Stroke::new(if sel { 2.0_f32 } else { 1.0_f32 }, if sel { BRAND } else if resp.hovered() { t.interactive_hover } else { overlay(0.24) }));
+                ui.painter().rect_stroke(rect, 8.0, Stroke::new(if sel { 2.0_f32 } else { 1.0_f32 }, if sel { crate::style::brand() } else if resp.hovered() { t.interactive_hover } else { overlay(0.24) }));
                 if sel {
-                    ui.painter().circle_filled(rect.right_top() + vec2(-2.0, 2.0), 9.0, BRAND);
+                    ui.painter().circle_filled(rect.right_top() + vec2(-2.0, 2.0), 9.0, crate::style::brand());
                     ui.painter().text(rect.right_top() + vec2(-2.0, 2.0), Align2::CENTER_CENTER, icon::CHECK, icon_font(10.0), Color32::WHITE);
                 }
                 if resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(*label).clicked() {
@@ -2964,6 +2963,29 @@ impl RustCord {
         );
         ui.add_space(10.0);
 
+        subheading(ui, t, "Built-in themes");
+        note(ui, t, "Complete themes: every colour, the accent on every button, and the minimal layout (rounded panels floating on the darkest surface).");
+        let mut pick = None;
+        ui.horizontal(|ui| {
+            for (id, name, _) in Self::BUILTIN_THEMES {
+                let on = self.rencord.theme.source.as_deref() == Some(format!("builtin:{id}").as_str());
+                let label = if on { format!("{name}  ✓") } else { name.to_string() };
+                if ui.add(Button::new(RichText::new(label).color(Color32::WHITE)).fill(t.accent).min_size(vec2(0.0, 32.0))).clicked() {
+                    pick = Some(*id);
+                }
+            }
+        });
+        if let Some(id) = pick {
+            self.apply_builtin_theme(id);
+        }
+        ui.add_space(6.0);
+        if let Some(v) = toggle_row(ui, t, "Minimal layout", "Rounded panels with a gap between them, on the darkest surface, with hairline borders.", self.prefs.minimal_layout) {
+            self.prefs.minimal_layout = v;
+            self.save_prefs();
+            self.apply_theme();
+        }
+        ui.add_space(10.0);
+
         let (mut load, mut reset) = (false, false);
         ui.horizontal(|ui| {
             let w = (ui.available_width() - 140.0).max(120.0);
@@ -3199,7 +3221,7 @@ impl RustCord {
         let testing = self.voice_ui.mic_test.as_ref().is_some_and(|m| m.is_running());
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 14.0;
-            let b = ui.add(Button::new(RichText::new(if testing { "Stop Testing" } else { "Mic Test" }).size(14.0).color(Color32::WHITE)).fill(BRAND).rounding(8.0).min_size(vec2(112.0, 36.0)));
+            let b = ui.add(Button::new(RichText::new(if testing { "Stop Testing" } else { "Mic Test" }).size(14.0).color(Color32::WHITE)).fill(crate::style::brand()).rounding(8.0).min_size(vec2(112.0, 36.0)));
             if b.clicked() {
                 self.voice_ui.mic_test = if testing { None } else { Some(voice::MicTest::start()) };
                 self.voice_ui.meter = -100.0;
@@ -3429,7 +3451,7 @@ fn volume_slider(ui: &mut Ui, value: &mut f32, max: f32, width: f32) -> egui::Re
     let x = track.left() + frac * track.width();
     let p = ui.painter();
     p.rect_filled(track, 4.0, overlay(0.24));
-    p.rect_filled(Rect::from_min_max(track.min, pos2(x, track.bottom())), 4.0, BRAND);
+    p.rect_filled(Rect::from_min_max(track.min, pos2(x, track.bottom())), 4.0, crate::style::brand());
     let knob = Rect::from_center_size(pos2(x, rect.center().y), vec2(10.0, 24.0));
     p.rect_filled(knob.translate(vec2(0.0, 1.0)), 3.0, Color32::from_black_alpha(60));
     p.rect_filled(knob, 3.0, Color32::WHITE);

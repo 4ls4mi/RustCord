@@ -11,7 +11,6 @@ use discord::model::Id;
 use eframe::egui::{self, pos2, vec2, Align2, Color32, FontFamily, FontId, Frame, Margin, Order, Pos2, Rect, Sense, Stroke, Ui};
 
 /// Discord's --brand-500 (the active account's check).
-const BRAND: Color32 = Color32::from_rgb(88, 101, 242);
 /// --text-feedback-positive ("Active account").
 const POSITIVE_TEXT: Color32 = Color32::from_rgb(94, 180, 121);
 /// Width of the "Manage Accounts" window and of the flyout.
@@ -37,7 +36,7 @@ fn semibold(size: f32) -> FontId {
 
 /// Discord's "active" check: a white tick in a brand circle, 18 px.
 fn paint_active_check(painter: &egui::Painter, center: Pos2) {
-    painter.circle_filled(center, 8.25, BRAND);
+    painter.circle_filled(center, 8.25, crate::style::brand());
     // The middle of the 24 px icon's tick (2 px thick), scaled to 18 px.
     let points = [vec2(-5.0, 1.0), vec2(-2.35, 3.65), vec2(5.0, -3.0)].map(|v| center + v * 0.75);
     painter.add(egui::Shape::line(points.to_vec(), Stroke::new(1.5_f32, Color32::WHITE)));

@@ -46,6 +46,11 @@ pub struct Theme {
     pub light: bool,
     /// Code-block highlighting colours (Discord's --text-code-*).
     pub syntax: Syntax,
+    /// A custom theme's accent for every button, link and highlight that
+    /// Discord draws in its blurple (None: Discord's own).
+    pub brand: Option<Color32>,
+    /// The "minimal" layout: rounded panels floating on the darkest surface.
+    pub minimal: bool,
 }
 
 /// Discord's code-block colours (its highlight.js theme, --text-code-*).
@@ -392,6 +397,8 @@ impl Theme {
             overlays: Overlays::default(),
             light: name == "light",
             syntax: Syntax::for_theme(name),
+            brand: None,
+            minimal: false,
         }
     }
 
@@ -574,10 +581,25 @@ impl Theme {
             header_primary, header_secondary, interactive_normal, interactive_hover,
             interactive_active, interactive_muted, text_link, accent, danger
         );
+        // What the palette doesn't name follows from what it does, so nothing
+        // of the stock theme's colours is left showing.
+        if let Some(c) = get("accent") {
+            t.brand = Some(c);
+        }
+        if let Some(c) = opaque("interactive_normal") {
+            t.channel_default = c;
+        }
+        if let Some(c) = opaque("bg_floating") {
+            t.surface_high = c;
+        }
+        if let Some([r, g, b, _]) = p.get("text_normal") {
+            t.border_subtle = rgba(r, g, b, 22);
+        }
         t
     }
 
     pub fn apply(&self, ctx: &egui::Context) {
+        set_brand(self.brand);
         let mut v = if self.light { Visuals::light() } else { Visuals::dark() };
         v.override_text_color = Some(self.text_normal);
         v.panel_fill = self.bg_primary;
@@ -1400,4 +1422,52 @@ mod tests {
             assert!((left(c) - chrome).abs() < 2.5, "{c:?} at {} (Chrome {chrome})", left(c));
         }
     }
+}
+
+// ---- the brand colour (Discord's blurple unless a custom theme sets another) ----
+
+static BRAND_RGB: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0x5865f2);
+
+fn brand_rgb() -> [u8; 3] {
+    let v = BRAND_RGB.load(std::sync::atomic::Ordering::Relaxed);
+    [(v >> 16) as u8, (v >> 8) as u8, v as u8]
+}
+
+fn brand_default() -> bool {
+    BRAND_RGB.load(std::sync::atomic::Ordering::Relaxed) == 0x5865f2
+}
+
+/// Set from the theme (None: Discord's own).
+pub fn set_brand(c: Option<Color32>) {
+    let v = c.map_or(0x5865f2, |c| ((c.r() as u32) << 16) | ((c.g() as u32) << 8) | c.b() as u32);
+    BRAND_RGB.store(v, std::sync::atomic::Ordering::Relaxed);
+}
+
+fn mix_rgb(a: [u8; 3], b: [u8; 3], t: f32) -> Color32 {
+    let m = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t).round() as u8;
+    Color32::from_rgb(m(a[0], b[0]), m(a[1], b[1]), m(a[2], b[2]))
+}
+
+/// Buttons, links, highlights: the theme's accent.
+pub fn brand() -> Color32 {
+    let [r, g, b] = brand_rgb();
+    Color32::from_rgb(r, g, b)
+}
+/// Same with an alpha (premultiplied, like [`rgba`]).
+pub fn brand_a(a: u8) -> Color32 {
+    let [r, g, b] = brand_rgb();
+    rgba(r, g, b, a)
+}
+pub fn brand_hover() -> Color32 {
+    if brand_default() { Color32::from_rgb(0x47, 0x52, 0xc4) } else { mix_rgb(brand_rgb(), [0, 0, 0], 0.22) }
+}
+pub fn brand_active() -> Color32 {
+    if brand_default() { Color32::from_rgb(58, 72, 163) } else { mix_rgb(brand_rgb(), [0, 0, 0], 0.34) }
+}
+/// Accent-coloured text on a dark surface.
+pub fn brand_text() -> Color32 {
+    if brand_default() { Color32::from_rgb(0x94, 0x9c, 0xf7) } else { mix_rgb(brand_rgb(), [255, 255, 255], 0.4) }
+}
+pub fn brand_400() -> Color32 {
+    if brand_default() { Color32::from_rgb(116, 135, 248) } else { mix_rgb(brand_rgb(), [255, 255, 255], 0.2) }
 }

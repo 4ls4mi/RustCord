@@ -426,6 +426,8 @@ pub struct LocalPrefs {
     pub close_to_tray: bool,
     /// Started with Windows, go straight to the tray.
     pub start_minimized: bool,
+    /// Minimal layout: rounded panels floating a gap apart on the darkest surface.
+    pub minimal_layout: bool,
     // ---- Accessibility ----
     /// Chat text size in px (Discord: 12–24, 16 by default).
     pub chat_font_size: f32,
@@ -541,6 +543,7 @@ impl Default for LocalPrefs {
             streamer_no_notifications: true,
             close_to_tray: true,
             start_minimized: true,
+            minimal_layout: false,
             chat_font_size: 16.0,
             group_spacing: 16.0,
             underline_links: false,

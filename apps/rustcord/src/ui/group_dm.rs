@@ -13,8 +13,6 @@ use serde_json::json;
 const MAX_MEMBERS: usize = 10;
 /// The owner's crown (`--icon-feedback-warning`, read from the page).
 const CROWN: Color32 = Color32::from_rgb(206, 129, 0);
-const BRAND: Color32 = Color32::from_rgb(0x58, 0x65, 0xf2);
-const BRAND_HOVER: Color32 = Color32::from_rgb(0x47, 0x52, 0xc4);
 /// The dialog's width and the API tag of a new group.
 const DIALOG_W: f32 = 478.0;
 const CREATE_TAG: &str = "group-dm-create";
@@ -253,7 +251,7 @@ impl RustCord {
             let resp = ui.put(field.shrink2(vec2(10.0, 1.0)), edit);
             let enabled = !dialog.picked.is_empty() && !creating;
             let br = ui.interact(button, egui::Id::new("group_invite_add"), if enabled { Sense::click() } else { Sense::hover() });
-            let fill = if enabled && br.hovered() { BRAND_HOVER } else { BRAND };
+            let fill = if enabled && br.hovered() { crate::style::brand_hover() } else { crate::style::brand() };
             ui.painter().rect(button, 8.0, if enabled { fill } else { fill.gamma_multiply(0.5) }, Stroke::new(1.0_f32, rgba(255, 255, 255, 20)));
             let label = if is_group { "Add" } else { "Create" };
             ui.painter().text(button.center(), Align2::CENTER_CENTER, label, medium(16.0), if enabled { Color32::WHITE } else { Color32::from_white_alpha(128) });
@@ -292,7 +290,7 @@ impl RustCord {
                     painter.text(pos2(av.right() + 8.0, r.top() + 34.0), Align2::LEFT_CENTER, &user.username, FontId::proportional(12.0), rgba(129, 130, 138, 255));
                     let b = Rect::from_center_size(pos2(r.right() - 18.0, r.center().y), vec2(20.0, 20.0));
                     if on {
-                        ui.painter().rect_filled(b, 6.0, BRAND);
+                        ui.painter().rect_filled(b, 6.0, crate::style::brand());
                         ui.painter().text(b.center(), Align2::CENTER_CENTER, icon::CHECK, icon_font(12.0), Color32::WHITE);
                     } else {
                         let edge = if can { if resp.hovered() { t.interactive_hover } else { t.interactive_normal } } else { t.interactive_muted };

@@ -190,7 +190,7 @@ fn check_row(ui: &mut Ui, t: &Theme, dot: Option<Color32>, label: &str, checked:
         .with_clip_rect(r.with_max_x(r.right() - 34.0).intersect(ui.clip_rect()))
         .text(pos2(x, r.center().y), Align2::LEFT_CENTER, label, medium(14.0), fg);
     let b = Rect::from_center_size(pos2(r.right() - 18.0, r.center().y), vec2(18.0, 18.0));
-    let blurple = if enabled { super::voice_menu::BLURPLE } else { super::voice_menu::BLURPLE.gamma_multiply(0.5) };
+    let blurple = if enabled { super::voice_menu::blurple() } else { super::voice_menu::blurple().gamma_multiply(0.5) };
     if checked {
         ui.painter().rect_filled(b, 4.0, blurple);
         ui.painter().text(b.center(), Align2::CENTER_CENTER, icon::CHECK, icon_font(11.0), Color32::WHITE);
@@ -267,7 +267,7 @@ fn pills<T: Copy + PartialEq>(ui: &mut Ui, t: &Theme, choices: &[(T, &str)], sel
             let galley = ui.painter().layout_no_wrap(text.to_string(), medium(14.0), t.header_primary);
             let (r, resp) = ui.allocate_exact_size(vec2(galley.size().x + 24.0, 32.0), Sense::click());
             let fill = if on {
-                super::voice_menu::BLURPLE
+                super::voice_menu::blurple()
             } else if resp.hovered() {
                 overlay(0.16)
             } else {
@@ -292,7 +292,7 @@ fn radio_row(ui: &mut Ui, t: &Theme, text: &str, on: bool) -> bool {
     }
     let c = pos2(r.left() + 14.0, r.center().y);
     if on {
-        ui.painter().circle_filled(c, 9.0, super::voice_menu::BLURPLE);
+        ui.painter().circle_filled(c, 9.0, super::voice_menu::blurple());
         ui.painter().circle_filled(c, 3.5, Color32::WHITE);
     } else {
         ui.painter().circle_stroke(c, 8.25, Stroke::new(1.5_f32, t.interactive_normal));

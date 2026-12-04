@@ -68,7 +68,7 @@ impl RustCord {
                     let (row, resp) = ui.allocate_exact_size(vec2(24.0 + 8.0 + label.size().x, 24.0), Sense::click());
                     let b = egui::Rect::from_min_size(row.min + vec2(2.0, 2.0), vec2(20.0, 20.0));
                     if l.trust {
-                        ui.painter().rect_filled(b, 4.0, Color32::from_rgb(0x58, 0x65, 0xf2));
+                        ui.painter().rect_filled(b, 4.0, crate::style::brand());
                         let p = |x: f32, y: f32| b.min + vec2(x, y);
                         ui.painter().line_segment([p(5.0, 10.5), p(8.5, 14.0)], Stroke::new(2.0_f32, Color32::WHITE));
                         ui.painter().line_segment([p(8.5, 14.0), p(15.0, 6.5)], Stroke::new(2.0_f32, Color32::WHITE));
@@ -83,7 +83,7 @@ impl RustCord {
                 }
                 ui.horizontal(|ui| {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let visit = egui::Button::new(RichText::new("Visit Site").font(crate::style::medium(14.0)).color(Color32::WHITE)).fill(Color32::from_rgb(0x58, 0x65, 0xf2)).rounding(8.0).min_size(vec2(96.0, 36.0));
+                        let visit = egui::Button::new(RichText::new("Visit Site").font(crate::style::medium(14.0)).color(Color32::WHITE)).fill(crate::style::brand()).rounding(8.0).min_size(vec2(96.0, 36.0));
                         go = ui.add(visit).on_hover_cursor(egui::CursorIcon::PointingHand).clicked();
                         let cancel = egui::Button::new(RichText::new("Go Back").font(crate::style::medium(14.0)).color(t.header_primary)).fill(crate::style::overlay(0.12)).rounding(8.0).min_size(vec2(84.0, 36.0));
                         back |= ui.add(cancel).on_hover_cursor(egui::CursorIcon::PointingHand).clicked();

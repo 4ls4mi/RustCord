@@ -67,6 +67,9 @@ use std::time::Duration;
 /// Layout sizes from Discord's own CSS (visual refresh).
 pub const TITLE_BAR: f32 = 32.0;
 pub const GUILD_BAR: f32 = 72.0;
+/// The minimal layout: the gap between floating panels and their corner radius.
+pub const PANEL_GAP: f32 = 8.0;
+pub const PANEL_RADIUS: f32 = 10.0;
 /// Server list + channel list together (Discord's --custom-guild-sidebar-width):
 /// 375 by default, resizable between 264 and 432 by dragging its edge.
 pub const SIDEBAR_DEFAULT: f32 = 375.0;
@@ -303,6 +306,15 @@ impl RustCord {
         let start = std::time::Instant::now();
         let themed = t.gradient.is_some();
         let fill = |c: Color32| if themed { Color32::TRANSPARENT } else { c };
+        // The minimal layout: the channel list and the chat float as rounded
+        // panels on the darkest surface, a gap apart.
+        let minimal = t.minimal && !themed;
+        let panel_frame = |c: Color32, margin: egui::Margin| if minimal { Frame::none().fill(c).rounding(PANEL_RADIUS).outer_margin(margin) } else { Frame::none().fill(fill(c)) };
+        let side_margin = egui::Margin { left: 0.0, right: PANEL_GAP / 2.0, top: 0.0, bottom: PANEL_GAP };
+        let main_margin = egui::Margin { left: PANEL_GAP / 2.0, right: PANEL_GAP, top: 0.0, bottom: PANEL_GAP };
+        if minimal {
+            ctx.layer_painter(egui::LayerId::background()).rect_filled(ctx.screen_rect(), 0.0, t.bg_tertiary);
+        }
         SidePanel::left("guild_bar")
             .exact_width(GUILD_BAR)
             .resizable(false)
@@ -335,7 +347,7 @@ impl RustCord {
             .width_range((SIDEBAR_MIN - GUILD_BAR)..=(SIDEBAR_MAX - GUILD_BAR))
             .resizable(true)
             .show_separator_line(false)
-            .frame(Frame::none().fill(fill(t.bg_secondary)))
+            .frame(panel_frame(t.bg_secondary, side_margin))
             .show(ctx, |ui| {
                 let full = ui.max_rect();
                 paint_theme_surface(ctx, ui.painter(), full, 0.0, surface::FRAME, &t);
@@ -374,8 +386,8 @@ impl RustCord {
         }
         self.perf.add("right panel", start);
         let start = std::time::Instant::now();
-        CentralPanel::default()
-            .frame(Frame::none().fill(fill(t.bg_primary)))
+        let central = CentralPanel::default()
+            .frame(panel_frame(t.bg_primary, main_margin))
             .show(ctx, |ui| {
                 paint_theme_surface(ctx, ui.painter(), ui.max_rect(), 0.0, surface::CHAT, &t);
                 if guild_page {
@@ -388,6 +400,26 @@ impl RustCord {
             });
         self.perf.add("chat", start);
 
+        let sidebar_right = if minimal {
+            // Corners: the member list and other square-edged children are
+            // drawn over the chat panel's rounded corners; mask them with the
+            // surface behind, then a hairline around each panel.
+            let side = Rect::from_min_max(sidebar.response.rect.min, sidebar.response.rect.max - vec2(side_margin.right, side_margin.bottom));
+            let chat = Rect::from_min_max(central.response.rect.min + vec2(main_margin.left, 0.0), central.response.rect.max - vec2(main_margin.right, main_margin.bottom));
+            // (The channel list's lines stop above the floating user card.)
+            let above_card = ctx.screen_rect().with_max_y(ctx.screen_rect().bottom() - 8.0 - self.user_panel_height());
+            for (name, r, clip) in [("side", side, side.intersect(above_card)), ("chat", chat, chat)] {
+                let p = ctx.layer_painter(egui::LayerId::new(Order::Middle, egui::Id::new(("panel_corners", name)))).with_clip_rect(clip);
+                p.rect_stroke(r.expand(PANEL_RADIUS / 2.0), egui::Rounding::same(PANEL_RADIUS * 1.5), Stroke::new(PANEL_RADIUS, t.bg_tertiary));
+                ctx.layer_painter(egui::LayerId::new(Order::Middle, egui::Id::new(("panel_border", name))))
+                    .with_clip_rect(clip)
+                    .rect_stroke(r, egui::Rounding::same(PANEL_RADIUS), Stroke::new(1.0_f32, t.border_subtle));
+            }
+            side.right()
+        } else {
+            sidebar.response.rect.right()
+        };
+
         // The refreshed layout's content panel: hairline border with a rounded
         // top-left corner around the channel list + chat.
         let content = Rect::from_min_max(sidebar.response.rect.min, ctx.screen_rect().max + vec2(2.0, 2.0));
@@ -396,7 +428,9 @@ impl RustCord {
         let above_panel = ctx.screen_rect().with_max_y(ctx.screen_rect().bottom() - 8.0 - self.user_panel_height());
         let frame = ctx.layer_painter(egui::LayerId::new(Order::Middle, egui::Id::new("content_frame"))).with_clip_rect(above_panel);
         let border = Stroke::new(1.0_f32, t.border_subtle);
-        if notice {
+        if minimal {
+            // (The floating panels have their own borders.)
+        } else if notice {
             // Under a notice (Discord): square corners, and the line under the
             // notice runs along the channel list only.
             let (l, top) = (content.left() + 0.5, content.top() + 0.5);
@@ -406,7 +440,7 @@ impl RustCord {
             frame.rect_stroke(content, egui::Rounding { nw: 8.0, ..Default::default() }, border);
         }
 
-        self.floating_user_panel(ctx, sidebar.response.rect.right());
+        self.floating_user_panel(ctx, sidebar_right);
         self.voice_menu_ui(ctx);
         self.soundboard_ui(ctx);
         self.pins_popout(ctx);
@@ -1134,7 +1168,7 @@ pub fn guild_badge(g: &discord::model::Guild) -> Option<GuildBadge> {
 pub fn paint_guild_badge(p: &egui::Painter, c: egui::Pos2, badge: GuildBadge) {
     let (top, bottom, glyph, fg) = match badge {
         GuildBadge::Verified => (Color32::from_rgb(35, 165, 90), Color32::from_rgb(35, 165, 90), icon::CHECK, Color32::WHITE),
-        GuildBadge::Partnered => (Color32::from_rgb(88, 101, 242), Color32::from_rgb(88, 101, 242), "\u{E716}", Color32::WHITE),
+        GuildBadge::Partnered => (crate::style::brand(), crate::style::brand(), "\u{E716}", Color32::WHITE),
         GuildBadge::Community { boosted: true } => (Color32::from_rgb(201, 121, 242), Color32::from_rgb(245, 144, 190), "\u{E80F}", Color32::WHITE),
         GuildBadge::Community { boosted: false } => (Color32::WHITE, Color32::WHITE, "\u{E80F}", Color32::from_rgb(78, 80, 88)),
     };
