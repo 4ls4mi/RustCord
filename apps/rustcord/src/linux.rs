@@ -25,6 +25,11 @@ pub fn prefer_x11() {
 /// Before the window exists, on the UI thread: start GTK. Without it (no
 /// display, libraries missing) everything but the embedded pages still works.
 pub fn init() {
+    // EXPERIMENT (measurement branch only): what starting GTK costs.
+    if std::env::var_os("RUSTCORD_EXPERIMENT_NO_GTK").is_some() {
+        log::info!("linux: GTK not started (experiment)");
+        return;
+    }
     if FORCED_X11.load(Ordering::Relaxed) {
         log::info!("linux: running as an X11 window (XWayland), for the embedded web pages");
     }
