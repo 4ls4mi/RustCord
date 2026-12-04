@@ -1239,7 +1239,9 @@ mod tests {
                 let mut sum = 0.0;
                 for y in uv.min[1]..uv.max[1] {
                     for x in uv.min[0]..uv.max[0] {
-                        sum += image.pixels[y as usize * image.size[0] + x as usize];
+                        // (The atlas keeps opacity: back to coverage.)
+                        let opacity = image.pixels[y as usize * image.size[0] + x as usize];
+                        sum += (opacity as f32 / 255.0).powf(1.0 / eframe::egui::epaint::FontImage::GAMMA);
                     }
                 }
                 sum
