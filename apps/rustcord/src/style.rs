@@ -871,6 +871,15 @@ pub fn install_fonts(ctx: &egui::Context) {
     // Hebrew and Arabic come from Arial, as in Chrome with Discord's font list
     // ("gg sans", "Noto Sans", "Helvetica Neue", Helvetica, Arial): gg sans
     // has neither, and on Windows Arial is the first of the rest that does.
+    // SST Arabic (if installed) leads for Arabic script, as in the Discord
+    // custom CSS this came from; Arial still covers Hebrew and what it lacks.
+    #[cfg(windows)]
+    if let Some(data) = sst_arabic() {
+        fonts.font_data.insert("sst-arabic".into(), data.only(arabic_only));
+        fonts.families.entry(FontFamily::Proportional).or_default().insert(primary_pos, "sst-arabic".into());
+        fonts.families.entry(FontFamily::Monospace).or_default().push("sst-arabic".into());
+        primary_pos += 1;
+    }
     #[cfg(windows)]
     if let Some(data) = font_file("C:\\Windows\\Fonts\\arial.ttf") {
         fonts.font_data.insert(ARIAL_RTL.into(), data.only(hebrew_or_arabic));
@@ -992,6 +1001,35 @@ pub fn install_fonts(ctx: &egui::Context) {
 /// Arial, for Hebrew and Arabic only (see `install_fonts`).
 #[cfg(windows)]
 const ARIAL_RTL: &str = "arial-rtl";
+
+/// SST Arabic from the Windows fonts folder or the user's fonts folder.
+#[cfg(windows)]
+fn sst_arabic() -> Option<FontData> {
+    // The width tests compare against Chrome with Arial: keep them independent of what is installed.
+    if cfg!(test) {
+        return None;
+    }
+    let local = std::env::var("LOCALAPPDATA").unwrap_or_default();
+    for dir in ["C:\\Windows\\Fonts".to_string(), format!("{local}\\Microsoft\\Windows\\Fonts")] {
+        let Ok(entries) = std::fs::read_dir(&dir) else { continue };
+        for e in entries.flatten() {
+            let name = e.file_name().to_string_lossy().to_lowercase();
+            if name.contains("sst") && name.contains("arabic") && name.contains("roman") && name.ends_with(".ttf") {
+                if let Some(d) = font_file(&e.path().to_string_lossy()) {
+                    log::info!("fonts: using SST Arabic from {}", e.path().display());
+                    return Some(d);
+                }
+            }
+        }
+    }
+    None
+}
+
+/// Arabic letters, marks, digits and presentation forms (no Hebrew).
+#[cfg(windows)]
+fn arabic_only(c: char) -> bool {
+    matches!(c as u32, 0x0600..=0x06FF | 0x0750..=0x077F | 0x08A0..=0x08FF | 0xFB50..=0xFDFF | 0xFE70..=0xFEFE)
+}
 
 /// Hebrew and Arabic letters, marks, digits and presentation forms.
 fn hebrew_or_arabic(c: char) -> bool {

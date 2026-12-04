@@ -508,6 +508,7 @@ const NAV: &[(&str, &[Page])] = &[
             page(SettingsTab::VoiceVideo, "Voice & Video", "voice", &["Voice", "Camera", "Streaming", "Sounds", "Soundboard", "Advanced"]),
             page(SettingsTab::Appearance, "Appearance", "appearance", &["Theme", "App Icon", "Messages", "Chat Box", "Typing Effects", "Search", "Streamer Mode"]),
             page(SettingsTab::Accessibility, "Accessibility", "accessibility", &["Text Readability", "Visual Density", "Colour & Contrast", "Reduced Motion", "Audio & Screen Reader"]),
+            page(SettingsTab::WindowsSettings, "Windows Settings", "system", &["Window", "Startup"]),
             page(SettingsTab::System, "System", "system", &["Custom Keybinds", "Default Keybinds"]),
             page(SettingsTab::Language, "Language & Time", "language", &[]),
         ],
@@ -910,6 +911,7 @@ impl RustCord {
                             SettingsTab::Appearance => self.appearance_tab(ui, &t),
                             SettingsTab::Accessibility => self.accessibility_tab(ui, &t),
                             SettingsTab::System => self.system_tab(ui, &t),
+                            SettingsTab::WindowsSettings => self.windows_settings_tab(ui, &t),
                             SettingsTab::Language => self.language_tab(ui, &t),
                             SettingsTab::ActivityPrivacy => self.activity_tab(ui, &t),
                             SettingsTab::Connections => self.connections_tab(ui, &t),
@@ -2662,6 +2664,27 @@ impl RustCord {
         if let Some(v) = toggle_row(ui, t, "Use the legacy chat input", "A plain message box: emoji stay as text while you type and typing effects are off.", self.prefs.legacy_chat_input) {
             self.prefs.legacy_chat_input = v;
             self.save_prefs();
+        }
+    }
+
+    /// Discord's "Windows Settings": the tray and start-up behaviour.
+    fn windows_settings_tab(&mut self, ui: &mut Ui, t: &Theme) {
+        section(ui, t, 0, "Window");
+        if let Some(v) = toggle_row(ui, t, "Close button should minimize to tray", "Closing the window keeps RustCord running in the notification area (its icon gets a green dot while you are in a call). Quit from the tray icon's menu.", self.prefs.close_to_tray) {
+            self.prefs.close_to_tray = v;
+            self.save_prefs();
+        }
+        section(ui, t, 1, "Startup");
+        let on = crate::tray::run_at_startup();
+        if let Some(v) = toggle_row(ui, t, "Open RustCord", "Start RustCord when you log in to Windows.", on) {
+            crate::tray::set_run_at_startup(v, self.prefs.start_minimized);
+        }
+        if let Some(v) = toggle_row(ui, t, "Start Minimized", "RustCord starts in the tray without opening its window (needs \"close to tray\").", self.prefs.start_minimized) {
+            self.prefs.start_minimized = v;
+            self.save_prefs();
+            if on {
+                crate::tray::set_run_at_startup(true, v);
+            }
         }
     }
 

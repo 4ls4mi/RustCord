@@ -3350,6 +3350,32 @@ impl RustCord {
                             // Discord: 22 px lines, 26 px apart.
                             ui.add_space(if lh.is_some() { 4.0 } else { 1.0 });
                         }
+                        // Arabic / Hebrew lines (first strong letter right-to-left,
+                        // like CSS `unicode-bidi: plaintext`) sit against the right edge.
+                        _ if rtl_plain_line(&inlines) => {
+                            let mut job = egui::text::LayoutJob::default();
+                            for inline in &inlines {
+                                let Inline::Text(text, st) = inline else { continue };
+                                let strong = st.bold || heading;
+                                let family = if strong && !st.italic && self.markup_semibold.get() { egui::FontFamily::Name(crate::style::BOLD.into()) } else { crate::style::markup_family(strong, st.italic) };
+                                let c = if strong && !forced { t.header_primary } else { color };
+                                let shown = text.replace(['\u{FE0E}', '\u{FE0F}'], "");
+                                let mut fmt = egui::text::TextFormat { font_id: FontId::new(size, family), color: c, line_height: lh, ..Default::default() };
+                                if st.underline {
+                                    fmt.underline = Stroke::new(1.0_f32, c);
+                                }
+                                if st.strike {
+                                    fmt.strikethrough = Stroke::new(1.0_f32, c);
+                                }
+                                job.append(&shown, 0.0, fmt);
+                            }
+                            job.halign = Align::RIGHT;
+                            job.wrap.max_width = ui.available_width();
+                            // The whole column wide, so a short line sits at its right edge.
+                            let galley = ui.fonts(|f| f.layout_job(job));
+                            let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), galley.size().y), Sense::hover());
+                            ui.painter().galley(pos2(rect.right(), rect.top()), galley, color);
+                        }
                         _ => self.inline_row(ui, m, &inlines, size, emoji_size, lh, color, forced, heading, actions),
                     }
                     if heading {
@@ -4681,4 +4707,25 @@ impl RustCord {
             _ => {}
         }
     }
+}
+
+/// The line is plain text (no code, spoilers, mentions, emoji or links) whose
+/// first strong letter is Hebrew or Arabic.
+fn rtl_plain_line(inlines: &[Inline]) -> bool {
+    if !inlines.iter().all(|i| matches!(i, Inline::Text(_, st) if !st.code && st.spoiler.is_none())) {
+        return false;
+    }
+    for i in inlines {
+        let Inline::Text(text, _) = i else { continue };
+        for c in text.chars() {
+            let u = c as u32;
+            if matches!(u, 0x0590..=0x08FF | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFE) {
+                return true;
+            }
+            if c.is_alphabetic() {
+                return false;
+            }
+        }
+    }
+    false
 }

@@ -57,6 +57,7 @@ pub enum SettingsTab {
     Appearance,
     Accessibility,
     System,
+    WindowsSettings,
     Language,
     ActivityPrivacy,
     Connections,
@@ -435,15 +436,19 @@ pub struct RustCord {
     /// Your Discord settings (settings-proto), for Settings to read and change.
     pub account_proto: discord::settings_proto::RawSettings,
     /// The main window (0 until it exists), and what its taskbar badge shows.
-    hwnd: isize,
+    pub(crate) hwnd: isize,
     badge: crate::tray::Badge,
+    /// Quit / Restart / Reset asked for: the close goes through even with
+    /// "close to tray" on.
+    quitting: bool,
+    start_hidden_done: bool,
     badge_at: Option<Instant>,
     /// Where the last Windows notification came from (clicking it goes there).
     notified: Option<(Option<Id>, Id)>,
     /// Windows' light / dark mode, looked at every few seconds while followed.
     device_theme_at: Option<Instant>,
     /// The notification-area icon's picks (Open, About, Reset, Restart, Quit).
-    tray: Option<std::sync::mpsc::Receiver<crate::tray::TrayAction>>,
+    pub(crate) tray: Option<std::sync::mpsc::Receiver<crate::tray::TrayAction>>,
     /// Automatic updates (an installed copy on Windows only).
     pub updater: Option<crate::updater::Updater>,
     /// Discord's "Briefly leave voice?" before restarting into an update.
@@ -739,6 +744,8 @@ impl RustCord {
             account_edit: Default::default(),
             hwnd: 0,
             badge: crate::tray::Badge::None,
+            quitting: false,
+            start_hidden_done: false,
             badge_at: None,
             notified: None,
             device_theme_at: None,
@@ -920,6 +927,7 @@ impl RustCord {
         for pick in picks {
             match pick {
                 TrayAction::Open | TrayAction::About => {
+                    crate::tray::show_main(self.hwnd);
                     ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
                     ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
                     ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
@@ -929,6 +937,7 @@ impl RustCord {
                     }
                 }
                 TrayAction::Notification => {
+                    crate::tray::show_main(self.hwnd);
                     ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
                     ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
                     ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
@@ -938,7 +947,11 @@ impl RustCord {
                         self.select_channel(Some(channel));
                     }
                 }
-                TrayAction::Quit => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+                TrayAction::Quit => {
+                    self.quitting = true;
+                    crate::tray::show_main(self.hwnd);
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Close)
+                }
                 TrayAction::Restart => self.restart(ctx),
                 TrayAction::Reset => {
                     // Like Vesktop's "Reset": log out, forget every setting and
@@ -981,6 +994,8 @@ impl RustCord {
                 Err(e) => log::warn!("tray: couldn't restart: {e}"),
             }
         }
+        self.quitting = true;
+        crate::tray::show_main(self.hwnd);
         ctx.send_viewport_cmd(egui::ViewportCommand::Close);
     }
 
@@ -3737,6 +3752,7 @@ impl eframe::App for RustCord {
             if let Ok(h) = frame.window_handle() {
                 if let RawWindowHandle::Win32(w) = h.as_raw() {
                     self.hwnd = w.hwnd.get();
+                    crate::tray::set_main_hwnd(self.hwnd);
                     crate::tray::round_corners(w.hwnd.get());
                     crate::tray::set_window_icons(w.hwnd.get());
                 }
@@ -3755,6 +3771,20 @@ impl eframe::App for RustCord {
             crate::linux::pump(ctx, web_page_open);
         }
         self.tray_actions(ctx);
+        // The close button, Alt + F4 and the taskbar's Close hide RustCord to
+        // the tray when asked to (Quit in the tray menu still quits).
+        if ctx.input(|i| i.viewport().close_requested()) && self.prefs.close_to_tray && !self.quitting && self.tray.is_some() {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            crate::tray::hide_main(self.hwnd);
+        }
+        // Started with Windows into the tray (--minimized).
+        if !self.start_hidden_done && self.hwnd != 0 {
+            self.start_hidden_done = true;
+            if self.prefs.close_to_tray && self.tray.is_some() && std::env::args().any(|a| a == "--minimized") {
+                crate::tray::hide_main(self.hwnd);
+            }
+        }
+        crate::tray::set_in_call(self.voice.is_some());
         // Ctrl + R reloads the client, like Discord. (Not AltGr + R, which is
         // Ctrl + Alt on Windows and types a letter on some layouts; holding
         // the keys down reloads once.) The key is taken before anything else

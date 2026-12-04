@@ -94,8 +94,12 @@ pub fn layout(fonts: &mut FontsImpl, job: Arc<LayoutJob>) -> Galley {
     for (section_index, section) in job.sections.iter().enumerate() {
         layout_section(fonts, &job, section_index as u32, section, &mut paragraphs);
     }
+    // RustCord: a right-aligned job is an Arabic / Hebrew paragraph (the chat
+    // draws those so): its base direction follows its first strong letter,
+    // like CSS `unicode-bidi: plaintext`, so trailing English lands at the left.
+    let rtl_base = job.halign == Align::RIGHT;
     for paragraph in &mut paragraphs {
-        resolve_bidi_levels(paragraph);
+        resolve_bidi_levels(paragraph, rtl_base);
     }
 
     let point_scale = PointScale::new(fonts.pixels_per_point());
@@ -111,7 +115,7 @@ pub fn layout(fonts: &mut FontsImpl, job: Arc<LayoutJob>) -> Galley {
         }
     }
     for row in &mut rows {
-        reorder_bidi_row(point_scale, row);
+        reorder_bidi_row(point_scale, row, rtl_base);
     }
 
     let justify = job.justify && job.wrap.max_width.is_finite();
@@ -342,14 +346,14 @@ fn layout_shaped_run(
 /// messages have (no `dir`): each glyph gets its level, for
 /// [`reorder_bidi_row`]. Other paragraphs keep level 0 and cost one compare
 /// per character.
-fn resolve_bidi_levels(paragraph: &mut Paragraph) {
+fn resolve_bidi_levels(paragraph: &mut Paragraph, auto_base: bool) {
     use unicode_bidi::BidiClass::{AL, R, RLE, RLI, RLO};
     let rtl = |c: char| c >= '\u{590}' && matches!(unicode_bidi::bidi_class(c), R | AL | RLE | RLO | RLI);
     if !paragraph.glyphs.iter().any(|g| rtl(g.chr)) {
         return;
     }
     let text: String = paragraph.glyphs.iter().map(|g| g.chr).collect();
-    let info = unicode_bidi::BidiInfo::new(&text, Some(unicode_bidi::Level::ltr()));
+    let info = unicode_bidi::BidiInfo::new(&text, if auto_base { None } else { Some(unicode_bidi::Level::ltr()) });
     for (glyph, (byte, _)) in paragraph.glyphs.iter_mut().zip(text.char_indices()) {
         glyph.bidi_level = info.levels[byte].number();
     }
@@ -361,13 +365,15 @@ fn resolve_bidi_levels(paragraph: &mut Paragraph) {
 /// stretch keeps its spacing (kerning) and moves by whole pixels; other
 /// glyphs go one after another, shaped clusters to the nearest third of a
 /// pixel so joined letters meet.
-fn reorder_bidi_row(point_scale: PointScale, row: &mut Row) {
+fn reorder_bidi_row(point_scale: PointScale, row: &mut Row, auto_base: bool) {
     if !row.glyphs.iter().any(Glyph::is_rtl) {
         return;
     }
     // L1: whitespace that ends the row takes the paragraph's level.
+    // (A right-to-left paragraph has no glyph below level 1.)
+    let base = if auto_base { row.glyphs.iter().map(|g| g.bidi_level).min().unwrap_or(0).min(1) } else { 0 };
     for glyph in row.glyphs.iter_mut().rev().take_while(|g| g.chr.is_whitespace()) {
-        glyph.bidi_level = 0;
+        glyph.bidi_level = base;
     }
     let levels: Vec<unicode_bidi::Level> = row
         .glyphs

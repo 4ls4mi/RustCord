@@ -23,7 +23,7 @@ pub enum TrayAction {
 }
 
 #[cfg(windows)]
-pub use win::{is_foreground, notify, remove, round_corners, set_badge, set_window_icons, start, system_animations, system_high_contrast, system_light_theme, take_keyboard_focus};
+pub use win::{is_foreground, notify, remove, round_corners, set_badge, hide_main, run_at_startup, set_in_call, set_main_hwnd, set_run_at_startup, show_main, set_window_icons, start, system_animations, system_high_contrast, system_light_theme, take_keyboard_focus};
 
 #[cfg(not(windows))]
 pub fn start(_: eframe::egui::Context) -> Option<Receiver<TrayAction>> {
@@ -31,6 +31,20 @@ pub fn start(_: eframe::egui::Context) -> Option<Receiver<TrayAction>> {
 }
 #[cfg(not(windows))]
 pub fn remove() {}
+#[cfg(not(windows))]
+pub fn set_in_call(_: bool) {}
+#[cfg(not(windows))]
+pub fn set_main_hwnd(_: isize) {}
+#[cfg(not(windows))]
+pub fn hide_main(_: isize) {}
+#[cfg(not(windows))]
+pub fn show_main(_: isize) {}
+#[cfg(not(windows))]
+pub fn run_at_startup() -> bool {
+    false
+}
+#[cfg(not(windows))]
+pub fn set_run_at_startup(_: bool, _: bool) {}
 #[cfg(not(windows))]
 pub fn round_corners(_: isize) {}
 #[cfg(not(windows))]
@@ -96,6 +110,7 @@ mod win {
     use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
     const WM_TRAY: u32 = WM_APP + 1;
+    const WM_CALL_ICON: u32 = WM_APP + 2;
     const ID_OPEN: usize = 1;
     const ID_ABOUT: usize = 2;
     const ID_RESET: usize = 3;
@@ -105,10 +120,104 @@ mod win {
     static TX: OnceLock<Mutex<Sender<TrayAction>>> = OnceLock::new();
     static CTX: OnceLock<eframe::egui::Context> = OnceLock::new();
     static TRAY_HWND: AtomicIsize = AtomicIsize::new(0);
+    static MAIN_HWND: AtomicIsize = AtomicIsize::new(0);
+    static IN_CALL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     static TASKBAR_CREATED: AtomicIsize = AtomicIsize::new(0);
 
     fn wide(s: &str) -> Vec<u16> {
         s.encode_utf16().chain(std::iter::once(0)).collect()
+    }
+
+    pub fn set_main_hwnd(h: isize) {
+        MAIN_HWND.store(h, Ordering::Release);
+    }
+
+    /// Where the window was before `hide_main` took it off screen.
+    static SAVED_RECT: Mutex<Option<(i32, i32)>> = Mutex::new(None);
+
+    /// Close to tray: take the window off the screen, the taskbar and Alt+Tab,
+    /// but keep it a shown window. A really hidden one gets no paint messages,
+    /// so the app would stop running its frames: no notifications, no call
+    /// handling, no tray updates.
+    pub fn hide_main(hwnd: isize) {
+        use windows_sys::Win32::Foundation::RECT;
+        if hwnd == 0 || SAVED_RECT.lock().map(|s| s.is_some()).unwrap_or(true) {
+            return;
+        }
+        unsafe {
+            let h = hwnd as HWND;
+            let mut r: RECT = std::mem::zeroed();
+            GetWindowRect(h, &mut r);
+            if let Ok(mut s) = SAVED_RECT.lock() {
+                *s = Some((r.left, r.top));
+            }
+            taskbar_tab(hwnd, false);
+            let ex = GetWindowLongPtrW(h, GWL_EXSTYLE);
+            SetWindowLongPtrW(h, GWL_EXSTYLE, (ex | WS_EX_TOOLWINDOW as isize) & !(WS_EX_APPWINDOW as isize));
+            SetWindowPos(h, std::ptr::null_mut(), -32000, -32000, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+        }
+    }
+
+    /// Bring the window back from `hide_main`.
+    pub fn show_main(hwnd: isize) {
+        if hwnd == 0 {
+            return;
+        }
+        let saved = SAVED_RECT.lock().ok().and_then(|mut s| s.take());
+        let Some((x, y)) = saved else { return };
+        unsafe {
+            let h = hwnd as HWND;
+            let ex = GetWindowLongPtrW(h, GWL_EXSTYLE);
+            SetWindowLongPtrW(h, GWL_EXSTYLE, (ex & !(WS_EX_TOOLWINDOW as isize)) | WS_EX_APPWINDOW as isize);
+            SetWindowPos(h, std::ptr::null_mut(), x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
+            taskbar_tab(hwnd, true);
+            SetForegroundWindow(h);
+        }
+    }
+
+    /// The taskbar button for `hwnd` on or off.
+    fn taskbar_tab(hwnd: isize, show: bool) {
+        use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
+        use windows::Win32::UI::Shell::{ITaskbarList, TaskbarList};
+        thread_local! {
+            static LIST: Option<ITaskbarList> = unsafe {
+                CoCreateInstance::<_, ITaskbarList>(&TaskbarList, None, CLSCTX_INPROC_SERVER).ok().filter(|l| l.HrInit().is_ok())
+            };
+        }
+        LIST.with(|l| {
+            let Some(l) = l else { return };
+            let h = windows::Win32::Foundation::HWND(hwnd as *mut core::ffi::c_void);
+            unsafe {
+                let _ = if show { l.AddTab(h) } else { l.DeleteTab(h) };
+            }
+        });
+    }
+
+    const RUN_KEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+    const RUN_NAME: &str = "RustCord";
+
+    /// Is RustCord set to start with Windows (HKCU Run)?
+    pub fn run_at_startup() -> bool {
+        use windows_sys::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_SZ};
+        let (key, name) = (wide(RUN_KEY), wide(RUN_NAME));
+        let mut size = 0u32;
+        unsafe { RegGetValueW(HKEY_CURRENT_USER, key.as_ptr(), name.as_ptr(), RRF_RT_REG_SZ, std::ptr::null_mut(), std::ptr::null_mut(), &mut size) == 0 }
+    }
+
+    /// Start with Windows on or off, optionally straight into the tray.
+    pub fn set_run_at_startup(on: bool, minimized: bool) {
+        use windows_sys::Win32::System::Registry::{RegDeleteKeyValueW, RegSetKeyValueW, HKEY_CURRENT_USER, REG_SZ};
+        let (key, name) = (wide(RUN_KEY), wide(RUN_NAME));
+        unsafe {
+            if !on {
+                RegDeleteKeyValueW(HKEY_CURRENT_USER, key.as_ptr(), name.as_ptr());
+                return;
+            }
+            let Ok(exe) = std::env::current_exe() else { return };
+            let cmd = format!("{Q}{}{Q}{}", exe.display(), if minimized { " --minimized" } else { "" }, Q = '"');
+            let data = wide(&cmd);
+            RegSetKeyValueW(HKEY_CURRENT_USER, key.as_ptr(), name.as_ptr(), REG_SZ, data.as_ptr() as *const core::ffi::c_void, (data.len() * 2) as u32);
+        }
     }
 
     fn send(a: TrayAction) {
@@ -359,19 +468,106 @@ mod win {
         nid
     }
 
-    unsafe fn add_icon(hwnd: HWND) {
+    /// The tray icon for the current state: the exe's icon (rustcord.rc:
+    /// resource 1) at the small-icon size, or while in a call the app icon with
+    /// Discord's green "connected" dot. The bool says the icon is ours to destroy.
+    unsafe fn tray_icon() -> (HICON, bool) {
+        let (cx, cy) = (GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON));
+        if IN_CALL.load(Ordering::Relaxed) {
+            let icon = call_icon(cx.max(16) as u32);
+            if !icon.is_null() {
+                return (icon, true);
+            }
+        }
         let hinst = GetModuleHandleW(std::ptr::null());
-        // The exe's icon (rustcord.rc: resource 1), at the small-icon size.
-        let icon = LoadImageW(hinst, 1 as *const u16, IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_DEFAULTCOLOR);
-        let mut nid = icon_data(hwnd);
-        nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
-        nid.uCallbackMessage = WM_TRAY;
-        nid.hIcon = icon as HICON;
-        let tip = wide("RustCord");
+        (LoadImageW(hinst, 1 as *const u16, IMAGE_ICON, cx, cy, LR_DEFAULTCOLOR) as HICON, false)
+    }
+
+    /// The app icon with a green dot (white ring) in its lower right corner.
+    unsafe fn call_icon(n: u32) -> HICON {
+        use windows_sys::Win32::Graphics::Gdi::{CreateBitmap, DeleteObject};
+        let Ok(img) = image::load_from_memory(include_bytes!("../assets/icon-256.png")) else { return std::ptr::null_mut() };
+        let mut rgba = image::imageops::resize(&img.to_rgba8(), n, n, image::imageops::FilterType::Lanczos3);
+        let s = n as f32;
+        let (cx, cy) = (s * 0.70, s * 0.70);
+        let (ring, dot) = (s * 0.30, s * 0.22);
+        for y in 0..n {
+            for x in 0..n {
+                let d = ((x as f32 + 0.5 - cx).powi(2) + (y as f32 + 0.5 - cy).powi(2)).sqrt();
+                let (color, cover) = if d <= dot + 0.5 { ([0x23u8, 0xa5, 0x5a], (dot + 0.5 - d).min(1.0)) } else { ([0xff, 0xff, 0xff], (ring + 0.5 - d).clamp(0.0, 1.0)) };
+                if cover <= 0.0 {
+                    continue;
+                }
+                let p = rgba.get_pixel_mut(x, y);
+                let old = p.0[3] as f32 / 255.0;
+                let out = cover + old * (1.0 - cover);
+                for k in 0..3 {
+                    p.0[k] = ((color[k] as f32 * cover + p.0[k] as f32 * old * (1.0 - cover)) / out).round() as u8;
+                }
+                p.0[3] = (out * 255.0).round() as u8;
+            }
+        }
+        // Premultiplied BGRA, which is what a 32-bit icon wants.
+        let mut px = Vec::with_capacity((n * n * 4) as usize);
+        for p in rgba.pixels() {
+            let a = p.0[3] as u32;
+            let m = |c: u8| ((c as u32 * a + 127) / 255) as u8;
+            px.extend_from_slice(&[m(p.0[2]), m(p.0[1]), m(p.0[0]), p.0[3]]);
+        }
+        let color = CreateBitmap(n as i32, n as i32, 1, 32, px.as_ptr() as *const core::ffi::c_void);
+        let mask_bits = vec![0u8; (n * n / 8).max(1) as usize * 4];
+        let mask = CreateBitmap(n as i32, n as i32, 1, 1, mask_bits.as_ptr() as *const core::ffi::c_void);
+        let info = ICONINFO { fIcon: 1, xHotspot: 0, yHotspot: 0, hbmMask: mask, hbmColor: color };
+        let icon = CreateIconIndirect(&info);
+        DeleteObject(color as _);
+        DeleteObject(mask as _);
+        icon
+    }
+
+    fn set_tip(nid: &mut NOTIFYICONDATAW) {
+        let tip = wide(if IN_CALL.load(Ordering::Relaxed) { "RustCord \u{2013} in a call" } else { "RustCord" });
         for (i, c) in tip.iter().take(nid.szTip.len() - 1).enumerate() {
             nid.szTip[i] = *c;
         }
+    }
+
+    unsafe fn add_icon(hwnd: HWND) {
+        let (icon, ours) = tray_icon();
+        let mut nid = icon_data(hwnd);
+        nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
+        nid.uCallbackMessage = WM_TRAY;
+        nid.hIcon = icon;
+        set_tip(&mut nid);
         Shell_NotifyIconW(NIM_ADD, &nid);
+        if ours {
+            DestroyIcon(icon);
+        }
+    }
+
+    /// Swap the icon and tooltip in place (a call started or ended).
+    unsafe fn update_icon(hwnd: HWND) {
+        let (icon, ours) = tray_icon();
+        let mut nid = icon_data(hwnd);
+        nid.uFlags = NIF_ICON | NIF_TIP;
+        nid.hIcon = icon;
+        set_tip(&mut nid);
+        Shell_NotifyIconW(NIM_MODIFY, &nid);
+        if ours {
+            DestroyIcon(icon);
+        }
+    }
+
+    /// In a voice call or not: the tray icon gets a green dot while in one.
+    pub fn set_in_call(on: bool) {
+        if IN_CALL.swap(on, Ordering::Relaxed) == on {
+            return;
+        }
+        let h = TRAY_HWND.load(Ordering::Acquire);
+        if h != 0 {
+            unsafe {
+                PostMessageW(h as HWND, WM_CALL_ICON, 0, 0);
+            }
+        }
     }
 
     unsafe fn show_menu(hwnd: HWND) {
@@ -423,6 +619,10 @@ mod win {
                 }
                 0
             }
+            WM_CALL_ICON => {
+                update_icon(hwnd);
+                0
+            }
             WM_CLOSE => {
                 let nid = icon_data(hwnd);
                 Shell_NotifyIconW(NIM_DELETE, &nid);
@@ -439,6 +639,19 @@ mod win {
                 0
             }
             _ => DefWindowProcW(hwnd, msg, wparam, lparam),
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        /// The in-call icon builds at the sizes Windows asks the tray for.
+        #[test]
+        fn call_icon_renders() {
+            for n in [16, 20, 24, 32] {
+                let icon = unsafe { super::call_icon(n) };
+                assert!(!icon.is_null(), "no icon at {n}px");
+                unsafe { windows_sys::Win32::UI::WindowsAndMessaging::DestroyIcon(icon) };
+            }
         }
     }
 

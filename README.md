@@ -1,3 +1,8 @@
+> [!NOTE]
+> **This is a fork** of [VRonGitHub/RustCord](https://github.com/VRonGitHub/RustCord) adding close-to-tray, an
+> in-call tray icon, start with Windows, an SST Arabic font fallback and right-to-left message alignment.
+> See **[FORK.md](FORK.md)** for what changed and the [diff against upstream](https://github.com/VRonGitHub/RustCord/compare/main...4ls4mi:RustCord:main).
+
 <div align="center">
 
 <img src="apps/rustcord/assets/rustcord.svg" width="128" alt="RustCord logo">

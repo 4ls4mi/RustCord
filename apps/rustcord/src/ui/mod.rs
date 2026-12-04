@@ -146,11 +146,15 @@ impl RustCord {
                         ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph, icon_font(10.0), c);
                     }
                     if b.on_hover_text(tip).clicked() {
-                        ctx.send_viewport_cmd(match cmd {
-                            0 => ViewportCommand::Close,
-                            1 => ViewportCommand::Maximized(!maximized),
-                            _ => ViewportCommand::Minimized(true),
-                        });
+                        if cmd == 0 && self.prefs.close_to_tray && self.tray.is_some() {
+                            crate::tray::hide_main(self.hwnd);
+                        } else {
+                            ctx.send_viewport_cmd(match cmd {
+                                0 => ViewportCommand::Close,
+                                1 => ViewportCommand::Maximized(!maximized),
+                                _ => ViewportCommand::Minimized(true),
+                            });
+                        }
                     }
                 }
                 let main = self.screen == Screen::Main;
