@@ -67,9 +67,6 @@ use std::time::Duration;
 /// Layout sizes from Discord's own CSS (visual refresh).
 pub const TITLE_BAR: f32 = 32.0;
 pub const GUILD_BAR: f32 = 72.0;
-/// The minimal layout: the gap between floating panels and their corner radius.
-pub const PANEL_GAP: f32 = 8.0;
-pub const PANEL_RADIUS: f32 = 10.0;
 /// Server list + channel list together (Discord's --custom-guild-sidebar-width):
 /// 375 by default, resizable between 264 and 432 by dragging its edge.
 pub const SIDEBAR_DEFAULT: f32 = 375.0;
@@ -314,12 +311,13 @@ impl RustCord {
         // The minimal layout: the channel list and the chat float as rounded
         // panels on the darkest surface, a gap apart.
         let minimal = t.minimal && !themed;
-        let panel_frame = |c: Color32, margin: egui::Margin| if minimal { Frame::none().fill(c).rounding(PANEL_RADIUS).outer_margin(margin) } else { Frame::none().fill(fill(c)) };
-        let side_margin = egui::Margin { left: 0.0, right: PANEL_GAP / 2.0, top: 0.0, bottom: PANEL_GAP };
+        let (pgap, prad) = (t.gap, t.radius);
+        let panel_frame = |c: Color32, margin: egui::Margin| if minimal { Frame::none().fill(c).rounding(prad).outer_margin(margin) } else { Frame::none().fill(fill(c)) };
+        let side_margin = egui::Margin { left: 0.0, right: pgap / 2.0, top: 0.0, bottom: pgap };
         // (A search / new-thread panel on the right takes the chat's right gap.)
         let right_open = self.search.is_some() || self.compose.new_thread.as_ref().is_some_and(|d| Some(d.channel) == self.current_channel);
-        let main_margin = egui::Margin { left: PANEL_GAP / 2.0, right: if right_open { PANEL_GAP / 2.0 } else { PANEL_GAP }, top: 0.0, bottom: PANEL_GAP };
-        let right_margin = egui::Margin { left: PANEL_GAP / 2.0, right: PANEL_GAP, top: 0.0, bottom: PANEL_GAP };
+        let main_margin = egui::Margin { left: pgap / 2.0, right: if right_open { pgap / 2.0 } else { pgap }, top: 0.0, bottom: pgap };
+        let right_margin = egui::Margin { left: pgap / 2.0, right: pgap, top: 0.0, bottom: pgap };
         SidePanel::left("guild_bar")
             .exact_width(GUILD_BAR)
             .resizable(false)
@@ -415,10 +413,10 @@ impl RustCord {
             let above_card = ctx.screen_rect().with_max_y(ctx.screen_rect().bottom() - 8.0 - self.user_panel_height());
             for (name, r, clip) in [("side", side, side.intersect(above_card)), ("chat", chat, chat)] {
                 let p = ctx.layer_painter(egui::LayerId::new(Order::Middle, egui::Id::new(("panel_corners", name)))).with_clip_rect(clip);
-                p.rect_stroke(r.expand(PANEL_RADIUS / 2.0), egui::Rounding::same(PANEL_RADIUS * 1.5), Stroke::new(PANEL_RADIUS, t.bg_tertiary));
+                p.rect_stroke(r.expand(prad / 2.0), egui::Rounding::same(prad * 1.5), Stroke::new(prad, t.bg_tertiary));
                 ctx.layer_painter(egui::LayerId::new(Order::Middle, egui::Id::new(("panel_border", name))))
                     .with_clip_rect(clip)
-                    .rect_stroke(r, egui::Rounding::same(PANEL_RADIUS), Stroke::new(1.0_f32, t.border_subtle));
+                    .rect_stroke(r, egui::Rounding::same(prad), Stroke::new(1.0_f32, t.border_subtle));
             }
             side.right()
         } else {

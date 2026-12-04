@@ -51,6 +51,11 @@ pub struct Theme {
     pub brand: Option<Color32>,
     /// The "minimal" layout: rounded panels floating on the darkest surface.
     pub minimal: bool,
+    /// Minimal layout: the gap between panels and their corner radius (px).
+    pub gap: f32,
+    pub radius: f32,
+    /// Hover / selection / mention / text-selection tint.
+    pub highlight: Option<Color32>,
 }
 
 /// Discord's code-block colours (its highlight.js theme, --text-code-*).
@@ -399,6 +404,9 @@ impl Theme {
             syntax: Syntax::for_theme(name),
             brand: None,
             minimal: false,
+            gap: 8.0,
+            radius: 10.0,
+            highlight: None,
         }
     }
 
@@ -566,6 +574,37 @@ impl Theme {
     }
 
     /// `base` preset with every slot the translated palette provides replaced.
+    /// See-through surfaces for a window with a Mica / acrylic backdrop:
+    /// the panels get `opacity` (0..1) of their colour, the darkest surface
+    /// a little less so the backdrop shows most between the panels. Popups
+    /// stay solid so they read.
+    pub fn translucent(mut self, opacity: f32) -> Self {
+        let op = opacity.clamp(0.2, 1.0);
+        let a = |c: Color32, k: f32| {
+            let [r, g, b, _] = c.to_srgba_unmultiplied();
+            Color32::from_rgba_unmultiplied(r, g, b, (255.0 * (op * k).clamp(0.0, 1.0)) as u8)
+        };
+        self.bg_tertiary = a(self.bg_tertiary, 0.85);
+        self.bg_secondary = a(self.bg_secondary, 1.0);
+        self.bg_secondary_alt = a(self.bg_secondary_alt, 1.0);
+        self.bg_primary = a(self.bg_primary, 1.0);
+        self.input_bg = a(self.input_bg, 1.0 + (1.0 - op));
+        self
+    }
+
+    /// One highlight colour for hover, selection, mentions and text
+    /// selection: the same hue at rising strength.
+    pub fn with_highlight(mut self, c: Color32) -> Self {
+        let [r, g, b, _] = c.to_srgba_unmultiplied();
+        let tint = |a: u8| Color32::from_rgba_unmultiplied(r, g, b, a);
+        self.bg_hover = tint(18);
+        self.bg_message_hover = tint(8);
+        self.bg_selected = tint(38);
+        self.bg_mentioned = tint(24);
+        self.highlight = Some(c);
+        self
+    }
+
     pub fn from_palette(base: &str, p: &Palette) -> Self {
         let mut t = Self::preset(base);
         let get = |slot: &str| p.get(slot).map(|[r, g, b, a]| rgba(r, g, b, a));
@@ -615,7 +654,7 @@ impl Theme {
         v.faint_bg_color = self.bg_secondary_alt;
         v.code_bg_color = self.bg_secondary_alt;
         v.hyperlink_color = self.text_link;
-        v.selection.bg_fill = self.accent.gamma_multiply(0.7);
+        v.selection.bg_fill = self.highlight.unwrap_or(self.accent).gamma_multiply(0.7);
         v.selection.stroke = Stroke::new(1.0_f32,self.header_primary);
 
         v.widgets.noninteractive.bg_fill = self.bg_secondary;
@@ -1470,4 +1509,11 @@ pub fn brand_text() -> Color32 {
 }
 pub fn brand_400() -> Color32 {
     if brand_default() { Color32::from_rgb(116, 135, 248) } else { mix_rgb(brand_rgb(), [255, 255, 255], 0.2) }
+}
+
+/// Whether the window was created see-through (decided at launch from the
+/// backdrop preference; a window can't become transparent afterwards).
+pub static WINDOW_TRANSPARENT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+pub fn window_transparent() -> bool {
+    WINDOW_TRANSPARENT.load(std::sync::atomic::Ordering::Relaxed)
 }

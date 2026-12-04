@@ -428,6 +428,16 @@ pub struct LocalPrefs {
     pub start_minimized: bool,
     /// Minimal layout: rounded panels floating a gap apart on the darkest surface.
     pub minimal_layout: bool,
+    /// The window's backdrop: "off", "mica", "acrylic" or "tabbed" (Windows 11).
+    /// The window is made see-through at launch, so a change needs a restart.
+    pub backdrop: String,
+    /// How solid the panels are over the backdrop (0.2 see-through .. 1 solid).
+    pub backdrop_opacity: f32,
+    /// Hover / selection / mention colour as "#rrggbb" ("" = the theme's own).
+    pub highlight: String,
+    /// Minimal layout: gap between panels and their corner radius, px.
+    pub panel_gap: f32,
+    pub panel_radius: f32,
     // ---- Accessibility ----
     /// Chat text size in px (Discord: 12–24, 16 by default).
     pub chat_font_size: f32,
@@ -544,6 +554,11 @@ impl Default for LocalPrefs {
             close_to_tray: true,
             start_minimized: true,
             minimal_layout: false,
+            backdrop: "off".into(),
+            backdrop_opacity: 0.72,
+            highlight: String::new(),
+            panel_gap: 8.0,
+            panel_radius: 10.0,
             chat_font_size: 16.0,
             group_spacing: 16.0,
             underline_links: false,
@@ -592,6 +607,13 @@ pub struct AccountTheme {
 /// RustCord (a second window, an older one still running) can't put back
 /// settings it loaded before you changed them.
 static PREFS_SEEN: std::sync::Mutex<Option<serde_json::Value>> = std::sync::Mutex::new(None);
+
+impl LocalPrefs {
+    /// The backdrop preference names a real backdrop.
+    pub fn backdrop_active_kind(&self) -> bool {
+        matches!(self.backdrop.as_str(), "mica" | "acrylic" | "tabbed")
+    }
+}
 
 pub fn load_prefs(dir: Option<&Path>) -> LocalPrefs {
     let prefs: LocalPrefs =

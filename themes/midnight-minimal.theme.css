@@ -4,9 +4,16 @@
  * @author 4ls4mi
  * @version 1.0.0
  * @source https://github.com/4ls4mi/RustCord/blob/main/themes/midnight-minimal.theme.css
+ * @rustcord-layout minimal
+ * @rustcord-backdrop acrylic
+ * @rustcord-opacity 0.80
+ * @rustcord-highlight #7b86ff
+ * @rustcord-gap 8
+ * @rustcord-radius 12
  *
- * Works in RustCord (Settings -> Themes: paste the raw URL or a local path)
- * and as a colour theme in BetterDiscord / Vencord. It only sets colours.
+ * A complete theme: colours, the minimal floating-panel layout, a translucent
+ * window backdrop (Windows 11), the highlight colour, panel gap and corners.
+ * In RustCord pick it in Settings -> Themes. Elsewhere it works as a colour theme.
  */
 
 :root,

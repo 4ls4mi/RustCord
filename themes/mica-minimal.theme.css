@@ -1,13 +1,19 @@
 /**
  * @name Mica Minimal
- * @description A minimal Windows 11 "Mica" dark theme: Fluent greys with a sky-blue accent. Inspired by Discord Mica by coolkie.
+ * @description A minimal Windows 11 "Mica" dark theme: Fluent greys on a translucent Mica window, a sky-blue accent and highlight. Inspired by Discord Mica by coolkie.
  * @author 4ls4mi
  * @version 1.0.0
  * @source https://github.com/4ls4mi/RustCord/blob/main/themes/mica-minimal.theme.css
+ * @rustcord-layout minimal
+ * @rustcord-backdrop mica
+ * @rustcord-opacity 0.66
+ * @rustcord-highlight #4cc2ff
+ * @rustcord-gap 6
+ * @rustcord-radius 8
  *
- * Colours only: it recreates Mica's palette, not the translucent window
- * backdrop (that is a Windows effect RustCord's theme loader can't apply).
- * Works in RustCord (Settings -> Themes) and as a colour theme in BetterDiscord / Vencord.
+ * A complete theme: colours, the minimal floating-panel layout, a translucent
+ * window backdrop (Windows 11), the highlight colour, panel gap and corners.
+ * In RustCord pick it in Settings -> Themes. Elsewhere it works as a colour theme.
  */
 
 :root,

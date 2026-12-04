@@ -2964,23 +2964,92 @@ impl RustCord {
         ui.add_space(10.0);
 
         subheading(ui, t, "Built-in themes");
-        note(ui, t, "Complete themes: every colour, the accent on every button, and the minimal layout (rounded panels floating on the darkest surface).");
+        note(ui, t, "Complete themes: colours, layout, a see-through Windows 11 backdrop, the highlight colour, and the shape of the panels.");
         let mut pick = None;
-        ui.horizontal(|ui| {
-            for (id, name, _) in Self::BUILTIN_THEMES {
-                let on = self.rencord.theme.source.as_deref() == Some(format!("builtin:{id}").as_str());
-                let label = if on { format!("{name}  ✓") } else { name.to_string() };
-                if ui.add(Button::new(RichText::new(label).color(Color32::WHITE)).fill(t.accent).min_size(vec2(0.0, 32.0))).clicked() {
-                    pick = Some(*id);
-                }
-            }
-        });
+        for (id, name, css) in Self::BUILTIN_THEMES {
+            let on = self.rencord.theme.source.as_deref() == Some(format!("builtin:{id}").as_str());
+            let d = crate::app::theme_directives(css);
+            let pal = rencord::theme::translate(css).palette;
+            let sw = |slot: &str| pal.get(slot).map(|[r, g, b, _]| Color32::from_rgb(r, g, b)).unwrap_or(t.bg_secondary);
+            Frame::none().fill(t.bg_secondary_alt).rounding(8.0).inner_margin(12.0).stroke(Stroke::new(1.0_f32, if on { t.accent } else { t.border_subtle })).show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    for slot in ["bg_tertiary", "bg_secondary", "bg_primary", "accent"] {
+                        let (r, _) = ui.allocate_exact_size(vec2(26.0, 26.0), egui::Sense::hover());
+                        ui.painter().rect(r, 6.0, sw(slot), Stroke::new(1.0_f32, t.border_subtle));
+                    }
+                    ui.add_space(6.0);
+                    ui.vertical(|ui| {
+                        ui.label(RichText::new(*name).strong().color(t.header_primary));
+                        let chips = format!(
+                            "{} layout · {} backdrop{} · {} highlight",
+                            d.get("layout").map(String::as_str).unwrap_or("minimal"),
+                            d.get("backdrop").map(String::as_str).unwrap_or("no"),
+                            d.get("opacity").map(|o| format!(" {}%", (o.parse::<f32>().unwrap_or(0.7) * 100.0).round())).unwrap_or_default(),
+                            if d.contains_key("highlight") { "custom" } else { "default" },
+                        );
+                        ui.label(RichText::new(chips).size(11.5).color(t.text_muted));
+                    });
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let label = if on { "Applied ✓" } else { "Apply" };
+                        if ui.add(Button::new(RichText::new(label).color(Color32::WHITE)).fill(t.accent).min_size(vec2(84.0, 30.0))).clicked() {
+                            pick = Some(*id);
+                        }
+                    });
+                });
+            });
+            ui.add_space(6.0);
+        }
         if let Some(id) = pick {
             self.apply_builtin_theme(id);
         }
-        ui.add_space(6.0);
-        if let Some(v) = toggle_row(ui, t, "Minimal layout", "Rounded panels with a gap between them, on the darkest surface, with hairline borders.", self.prefs.minimal_layout) {
+
+        subheading(ui, t, "Make it yours");
+        let mut changed = false;
+        if let Some(v) = toggle_row(ui, t, "Minimal layout", "Rounded panels with a gap between them, floating on the darkest surface.", self.prefs.minimal_layout) {
             self.prefs.minimal_layout = v;
+            changed = true;
+        }
+        ui.horizontal(|ui| {
+            ui.label(RichText::new("Window backdrop").color(t.text_normal));
+            let cur = match self.prefs.backdrop.as_str() { "mica" => "Mica", "acrylic" => "Acrylic", "tabbed" => "Mica Alt", _ => "Off" };
+            egui::ComboBox::from_id_salt("backdrop_kind").selected_text(cur).show_ui(ui, |ui| {
+                for (id, label) in [("off", "Off"), ("mica", "Mica"), ("acrylic", "Acrylic"), ("tabbed", "Mica Alt")] {
+                    if ui.selectable_label(self.prefs.backdrop == id, label).clicked() {
+                        self.prefs.backdrop = id.into();
+                        changed = true;
+                    }
+                }
+            });
+        });
+        if self.prefs.backdrop_active_kind() {
+            changed |= ui.add(egui::Slider::new(&mut self.prefs.backdrop_opacity, 0.3..=1.0).text("Panel opacity (lower = more see-through)").custom_formatter(|v, _| format!("{:.0}%", v * 100.0))).changed();
+        }
+        if self.backdrop_needs_restart() {
+            ui.horizontal(|ui| {
+                ui.colored_label(t.danger, "The window must be re-created to become see-through.");
+                if ui.button("Restart now").clicked() {
+                    let ctx = ui.ctx().clone();
+                    self.restart(&ctx);
+                }
+            });
+        }
+        ui.horizontal(|ui| {
+            ui.label(RichText::new("Highlight colour").color(t.text_normal));
+            let mut rgb = crate::style::parse_hex(&self.prefs.highlight).map(|c| [c.r(), c.g(), c.b()]).unwrap_or([t.accent.r(), t.accent.g(), t.accent.b()]);
+            if ui.color_edit_button_srgb(&mut rgb).changed() {
+                self.prefs.highlight = format!("#{:02x}{:02x}{:02x}", rgb[0], rgb[1], rgb[2]);
+                changed = true;
+            }
+            if !self.prefs.highlight.is_empty() && ui.small_button("Theme default").clicked() {
+                self.prefs.highlight.clear();
+                changed = true;
+            }
+        });
+        if self.prefs.minimal_layout {
+            changed |= ui.add(egui::Slider::new(&mut self.prefs.panel_gap, 0.0..=20.0).text("Panel gap")).changed();
+            changed |= ui.add(egui::Slider::new(&mut self.prefs.panel_radius, 0.0..=24.0).text("Corner radius")).changed();
+        }
+        if changed {
             self.save_prefs();
             self.apply_theme();
         }

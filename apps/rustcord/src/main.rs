@@ -98,6 +98,13 @@ fn main() -> eframe::Result<()> {
     let viewport = viewport.with_decorations(false);
     #[cfg(target_os = "macos")]
     let viewport = viewport.with_fullsize_content_view(true).with_titlebar_shown(false).with_title_shown(false);
+    // A Mica / acrylic backdrop needs a see-through window, which can only be
+    // decided here, before the window exists.
+    let see_through = directories::ProjectDirs::from("dev", "RustCord", "RustCord")
+        .map(|d| features::load_prefs(Some(d.config_dir())))
+        .is_some_and(|p| cfg!(windows) && p.backdrop_active_kind());
+    style::WINDOW_TRANSPARENT.store(see_through, std::sync::atomic::Ordering::Relaxed);
+    let viewport = viewport.with_transparent(see_through);
     let options = eframe::NativeOptions { viewport, ..Default::default() };
 
     let result = eframe::run_native(

@@ -23,7 +23,7 @@ pub enum TrayAction {
 }
 
 #[cfg(windows)]
-pub use win::{is_foreground, notify, remove, round_corners, set_badge, hide_main, run_at_startup, set_in_call, set_main_hwnd, set_run_at_startup, show_main, set_window_icons, start, system_animations, system_high_contrast, system_light_theme, take_keyboard_focus};
+pub use win::{is_foreground, notify, remove, round_corners, set_backdrop, set_badge, hide_main, run_at_startup, set_in_call, set_main_hwnd, set_run_at_startup, show_main, set_window_icons, start, system_animations, system_high_contrast, system_light_theme, take_keyboard_focus};
 
 #[cfg(not(windows))]
 pub fn start(_: eframe::egui::Context) -> Option<Receiver<TrayAction>> {
@@ -47,6 +47,8 @@ pub fn run_at_startup() -> bool {
 pub fn set_run_at_startup(_: bool, _: bool) {}
 #[cfg(not(windows))]
 pub fn round_corners(_: isize) {}
+#[cfg(not(windows))]
+pub fn set_backdrop(_: isize, _: &str) {}
 #[cfg(not(windows))]
 pub fn is_foreground(_: isize) -> Option<bool> {
     None
@@ -437,6 +439,32 @@ mod win {
     }
 
     /// Windows 11 rounds a frameless window's corners only when asked.
+    /// Windows 11's window backdrop behind a see-through window: "mica",
+    /// "acrylic", "tabbed" or anything else for none. The frame is extended
+    /// over the whole window so the backdrop shows through the client area.
+    pub fn set_backdrop(hwnd: isize, kind: &str) {
+        use windows_sys::Win32::Graphics::Dwm::{DwmExtendFrameIntoClientArea, DwmSetWindowAttribute};
+        use windows_sys::Win32::UI::Controls::MARGINS;
+        if hwnd == 0 {
+            return;
+        }
+        let ty: i32 = match kind {
+            "mica" => 2,
+            "acrylic" => 3,
+            "tabbed" => 4,
+            _ => 1,
+        };
+        let margins = if ty > 1 { -1 } else { 0 };
+        let m = MARGINS { cxLeftWidth: margins, cxRightWidth: margins, cyTopHeight: margins, cyBottomHeight: margins };
+        let dark: i32 = 1;
+        unsafe {
+            // DWMWA_USE_IMMERSIVE_DARK_MODE = 20, DWMWA_SYSTEMBACKDROP_TYPE = 38.
+            DwmSetWindowAttribute(hwnd as HWND, 20, &dark as *const _ as *const core::ffi::c_void, 4);
+            DwmExtendFrameIntoClientArea(hwnd as HWND, &m);
+            DwmSetWindowAttribute(hwnd as HWND, 38, &ty as *const _ as *const core::ffi::c_void, 4);
+        }
+    }
+
     pub fn round_corners(hwnd: isize) {
         use windows_sys::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND};
         let pref = DWMWCP_ROUND;

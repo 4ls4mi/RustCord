@@ -2946,7 +2946,16 @@ impl RustCord {
         self.theme_status = format!("Applied {name}.");
         self.rencord.theme.source = Some(src);
         self.rencord.save();
-        self.prefs.minimal_layout = true;
+        // A theme carries its whole look: layout, backdrop, translucency,
+        // highlight colour, panel gap and corners (`@rustcord-…` lines in
+        // its header).
+        let d = theme_directives(css);
+        self.prefs.minimal_layout = d.get("layout").is_none_or(|v| v == "minimal");
+        self.prefs.backdrop = d.get("backdrop").cloned().unwrap_or_else(|| "off".into());
+        self.prefs.backdrop_opacity = d.get("opacity").and_then(|v| v.parse().ok()).unwrap_or(0.72);
+        self.prefs.highlight = d.get("highlight").cloned().unwrap_or_default();
+        self.prefs.panel_gap = d.get("gap").and_then(|v| v.parse().ok()).unwrap_or(8.0);
+        self.prefs.panel_radius = d.get("radius").and_then(|v| v.parse().ok()).unwrap_or(10.0);
         self.save_prefs();
         self.apply_theme();
     }
@@ -3008,6 +3017,11 @@ impl RustCord {
         self.theme_input.clear();
         self.theme_status = "Using the default theme.".into();
         self.prefs.minimal_layout = false;
+        self.prefs.backdrop = "off".into();
+        self.prefs.highlight.clear();
+        self.prefs.backdrop_opacity = 0.72;
+        self.prefs.panel_gap = 8.0;
+        self.prefs.panel_radius = 10.0;
         self.save_prefs();
         self.apply_theme();
     }
@@ -3046,13 +3060,40 @@ impl RustCord {
             self.theme_report = Some(report);
         }
         self.theme.minimal = self.prefs.minimal_layout;
+        self.theme.gap = self.prefs.panel_gap.clamp(0.0, 24.0);
+        self.theme.radius = self.prefs.panel_radius.clamp(0.0, 28.0);
+        if let Some(c) = crate::style::parse_hex(&self.prefs.highlight) {
+            self.theme = self.theme.clone().with_highlight(c);
+        }
         if self.prefs.saturation < 0.995 {
             self.theme = self.theme.clone().saturated(self.prefs.saturation);
         }
         if if self.prefs.contrast_sync { crate::tray::system_high_contrast() } else { self.prefs.high_contrast } {
             self.theme = self.theme.clone().high_contrast();
         }
+        if self.backdrop_active() {
+            self.theme = self.theme.clone().translucent(self.prefs.backdrop_opacity);
+        }
         self.theme.apply(&self.ctx);
+        self.apply_backdrop();
+    }
+
+    /// The window shows a Mica / acrylic backdrop: it was created see-through
+    /// and the preference is on.
+    pub fn backdrop_active(&self) -> bool {
+        cfg!(windows) && crate::style::window_transparent() && self.prefs.backdrop_active_kind()
+    }
+
+    /// The preference asks for a backdrop the window (made before it was
+    /// switched on) can't show until RustCord restarts.
+    pub fn backdrop_needs_restart(&self) -> bool {
+        cfg!(windows) && self.prefs.backdrop_active_kind() && !crate::style::window_transparent()
+    }
+
+    pub fn apply_backdrop(&self) {
+        if self.hwnd != 0 && crate::style::window_transparent() {
+            crate::tray::set_backdrop(self.hwnd, if self.prefs.backdrop_active_kind() { &self.prefs.backdrop } else { "off" });
+        }
     }
 
     /// Your Discord settings arrived (at start, after a change of ours, or
@@ -3760,6 +3801,15 @@ impl RustCord {
 }
 
 impl eframe::App for RustCord {
+    fn clear_color(&self, visuals: &egui::Visuals) -> [f32; 4] {
+        // See-through behind a Mica / acrylic window; the panel colour otherwise.
+        if self.backdrop_active() {
+            [0.0, 0.0, 0.0, 0.0]
+        } else {
+            egui::Color32::from_rgb(visuals.panel_fill.r(), visuals.panel_fill.g(), visuals.panel_fill.b()).to_normalized_gamma_f32()
+        }
+    }
+
     fn raw_input_hook(&mut self, _ctx: &egui::Context, raw: &mut egui::RawInput) {
         self.sync_window_focus(raw);
         // A test window driven by dev input sits in the background; it takes
@@ -3786,6 +3836,7 @@ impl eframe::App for RustCord {
                     self.hwnd = w.hwnd.get();
                     crate::tray::set_main_hwnd(self.hwnd);
                     crate::tray::round_corners(w.hwnd.get());
+                    self.apply_backdrop();
                     crate::tray::set_window_icons(w.hwnd.get());
                 }
             }
@@ -3995,4 +4046,19 @@ impl eframe::App for RustCord {
         }
         self.perf.frame_done(ctx);
     }
+}
+
+/// `@rustcord-<key> <value>` lines from a theme's header comment: the parts of
+/// a theme CSS variables can't carry (layout, backdrop, opacity, highlight,
+/// gap, radius).
+pub fn theme_directives(css: &str) -> std::collections::HashMap<String, String> {
+    let mut out = std::collections::HashMap::new();
+    for line in css.lines().take(40) {
+        if let Some(rest) = line.trim().trim_start_matches(['*', '/', ' ']).strip_prefix("@rustcord-") {
+            if let Some((k, v)) = rest.split_once(char::is_whitespace) {
+                out.insert(k.trim().to_string(), v.trim().to_string());
+            }
+        }
+    }
+    out
 }

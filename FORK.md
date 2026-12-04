@@ -70,8 +70,9 @@ All credit for RustCord goes to its author. The fork only adds the features belo
 | `crates/vendor/epaint/src/text/text_layout.rs` | right-to-left base direction for right-aligned text |
 | `apps/rustcord/src/updater.rs` | update source → this fork |
 | `themes/*.theme.css`, `crates/rencord/src/theme.rs` | the two themes and a test that they translate fully |
-| `apps/rustcord/src/style.rs` | theme accent as a runtime "brand" colour, derived colours, `minimal` flag |
-| `apps/rustcord/src/ui/mod.rs` | minimal floating-panel layout |
+| `apps/rustcord/src/style.rs` | theme accent as a runtime "brand" colour, derived colours, `minimal` flag, translucency and highlight |
+| `apps/rustcord/src/ui/mod.rs` | minimal floating-panel layout (configurable gap and radius) |
+| `apps/rustcord/src/tray.rs` | also: Mica / Acrylic window backdrop (DWM) |
 | `apps/rustcord/src/ui/*.rs`, `camera.rs` | hard-coded blurple replaced by the theme accent |
 | `apps/rustcord/src/app.rs`, `ui/settings.rs` | built-in themes and the Minimal layout switch (Settings -> Themes) |
 
